@@ -179,6 +179,11 @@ function serveStatic(req, res, pathname) {
   const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   const fullPath = path.resolve(PUBLIC_DIR, rel);
 
+  if (rel.split(/[\\/]/).some((segment) => segment.startsWith('.'))) {
+    sendJson(res, 404, { ok: false, error: 'Not found' });
+    return;
+  }
+
   if (fullPath !== PUBLIC_DIR && !fullPath.startsWith(PUBLIC_DIR + path.sep)) {
     sendJson(res, 403, { ok: false, error: 'Forbidden' });
     return;

@@ -25,6 +25,8 @@
 
 ## Quick Start
 
+> **Security:** Never commit `.env` or share `GEMINI_API_KEY`, `OPENAI_API_KEY`, `SMTP_PASS`, or `SESSION_SECRET`. Keep LLM credentials on the server only. `.env.example` is the only environment file that should be committed.
+
 1. **Copy environment template**
    ```bash
    cp .env.example .env
