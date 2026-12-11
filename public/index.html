@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WowCody — Multi-Language Code &amp; Succinctness Studio</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/examples/jsm/loaders/GLTFLoader.js": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Pour Scroll Glass Liquid + Pond Surface Ripple Stage -->
+  <canvas id="fluid-stage-canvas" aria-hidden="true"></canvas>
+
+  <!-- Cursor Stardust Trail & Water Touch Ripples Canvas -->
+  <canvas id="cursor-fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- Precision Double-Ring Kinetic Cursor -->
+  <div class="cursor-inner" aria-hidden="true"></div>
+  <div class="cursor-outer" aria-hidden="true">
+    <span class="cursor-badge" id="cursor-badge"></span>
+  </div>
+
+  <!-- Fixed Editorial Header -->
+  <header class="main-header">
+    <div class="header-left">
+      <a href="/" class="brand" id="brand-home-link">
+        <svg class="brand-mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 7l-3 10" />
+        </svg>
+        <span class="brand-text">WowCody</span>
+      </a>
+    </div>
+
+    <nav class="header-nav" id="header-nav" aria-label="Primary Navigation">
+      <a href="#slide-1" class="nav-link">Sculpture</a>
+      <span class="nav-dot"></span>
+      <a href="#slide-2" class="nav-link">Syntax</a>
+      <span class="nav-dot"></span>
+      <a href="#slide-3" class="nav-link">Efficiency</a>
+      <span class="nav-dot"></span>
+      <a href="#slide-4" class="nav-link">Analyzer</a>
+    </nav>
+
+    <div class="header-actions">
+      <button id="open-cmd-btn" class="cmd-trigger magnetic" data-magnetic="0.16" type="button" title="Command Palette (Ctrl+K)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <span>Actions</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
+      <div id="llm-status-pill" class="status-pill" title="Active Engine">
+        <span class="status-dot"></span>
+        <span id="llm-status-text">Checking...</span>
+      </div>
+
+      <!-- Visible immediately on the home screen -->
+      <div id="guest-controls" class="guest-controls">
+        <button id="open-login-btn" class="btn-ghost magnetic" data-magnetic="0.15" type="button">Sign In</button>
+        <button id="open-signup-btn" class="btn-primary magnetic" data-magnetic="0.16" type="button">
+          <span>Sign Up</span>
+          <svg class="btn-icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Visible when authenticated -->
+      <div id="user-controls" class="user-controls hidden">
+        <button id="view-switch-btn" class="btn-ghost magnetic" data-magnetic="0.15" type="button">3D Stage</button>
+        <button id="account-btn" class="account-chip magnetic" data-magnetic="0.15" type="button" title="Account &amp; Telemetry">
+          <span id="user-avatar" class="avatar">W</span>
+          <span id="user-name-label">Developer</span>
+        </button>
+        <button id="logout-btn" class="btn-secondary magnetic" data-magnetic="0.15" type="button">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Cinematic Scroll-Driven Home Stage -->
+  <div id="home-view" class="cinematic-container">
+    <!-- Slide 1: Hero -->
+    <div class="slide" id="slide-1">
+      <h2 class="slide-title">Code <br><em>and</em> Craft</h2>
+      <div class="desc-row">
+        <p class="slide-desc col-1">
+          Every language carries its own gravity. Where C demands twenty lines of manual buffers and pointers, another expresses the exact idea in four.
+        </p>
+        <div class="slide-desc col-2">
+          <p>
+            Paste any snippet—from C, Java, and Go to Python and Rust. WowCody detects your syntax and reveals which language writes it cleaner and faster.
+          </p>
+          <div class="slide-cta-row">
+            <button type="button" id="hero-try-btn" class="btn-primary magnetic" data-magnetic="0.16">
+              <span>Try Live Analyzer</span>
+              <svg class="btn-icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </button>
+            <button type="button" id="hero-signin-btn" class="btn-secondary magnetic" data-magnetic="0.16">Open Studio</button>
+          </div>
+          <span class="orbit-hint">Scroll or drag anywhere to orbit sculpture</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 2: Clip-path Wipe Comparison Showcase -->
+    <div class="slide-image-mask" id="slide-2-img">
+      <div class="wipe-card spotlight-surface">
+        <div class="wipe-head">
+          <span class="wipe-kicker">SUCCINCTNESS DELTA · -82% LOC</span>
+          <span class="wipe-badge">C → Python</span>
+        </div>
+        <div class="wipe-block">
+          <div class="wipe-label">C · Manual Buffer &amp; Memory</div>
+          <pre class="wipe-pre"><code id="wipe-c-code" class="code-display"></code></pre>
+        </div>
+        <div class="wipe-divider"></div>
+        <div class="wipe-block">
+          <div class="wipe-label is-win">Python · Equivalent Logic</div>
+          <pre class="wipe-pre"><code id="wipe-py-code" class="code-display"></code></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide" id="slide-2">
+      <h2 class="slide-title">Paste <br><em>Any</em> Syntax</h2>
+      <p class="slide-desc">
+        Bring verbose loops from C, C++, or Java. WowCody detects the source runtime and recommends the language that achieves the same result with minimal friction.
+      </p>
+    </div>
+
+    <!-- Slide 3: Liquid Efficiency -->
+    <div class="slide" id="slide-3">
+      <h2 class="slide-title">Liquid <br>Efficiency</h2>
+      <p class="slide-desc">
+        Sixteen runtimes evaluated across syntax ergonomics, idiomatic structure, and asymptotic time complexity—scored side-by-side with zero-waste prompt caching.
+      </p>
+    </div>
+
+    <!-- Slide 4: Interactive Live Code Succinctness Analyzer -->
+    <div class="slide" id="slide-4">
+      <div class="slide-4-grid">
+        <div class="slide-4-copy">
+          <h2 class="slide-title">Write <br><em>Less</em> Code</h2>
+          <p class="slide-desc">
+            Paste C, Go, Java, or any snippet on the right to test the succinctness recommender instantly—or sign in for full AI synthesis.
+          </p>
+          <div class="home-presets" id="home-presets">
+            <button type="button" class="btn-secondary small magnetic" data-magnetic="0.14" data-preset="c_filter">Load C Filter</button>
+            <button type="button" class="btn-secondary small magnetic" data-magnetic="0.14" data-preset="java_map">Load Java TwoSum</button>
+            <button type="button" class="btn-secondary small magnetic" data-magnetic="0.14" data-preset="go_http">Load Go Fetch</button>
+          </div>
+        </div>
+
+        <div class="home-analyzer-card spotlight-surface">
+          <div class="ha-top">
+            <div class="ha-title-group">
+              <span class="ha-kicker">Live Succinctness Recommender</span>
+              <span id="home-detected-badge" class="detect-badge">Detected: C</span>
+            </div>
+            <select id="home-source-lang" aria-label="Source Language">
+              <option value="auto">Auto-Detect Code</option>
+            </select>
+          </div>
+          <textarea
+            id="home-code-input"
+            rows="6"
+            class="mono-input"
+            data-cursor="code"
+            placeholder="Paste any code (e.g. C, Java, C++, Go)..."
+          ></textarea>
+          <div class="ha-actions">
+            <button type="button" id="home-analyze-btn" class="btn-primary magnetic" data-magnetic="0.15">
+              <span>Find Cleaner Language</span>
+              <svg class="btn-icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </button>
+            <button type="button" id="home-full-studio-btn" class="btn-secondary magnetic" data-magnetic="0.15">Full AI Studio</button>
+          </div>
+          <div id="home-preview-result" class="ha-result hidden">
+            <div class="ha-verdict" id="home-verdict-text"></div>
+            <div class="ha-tabs" id="home-result-tabs"></div>
+            <pre class="ha-pre" data-cursor="code"><code id="home-result-code" class="code-display"></code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5-Line Architectural Grid + Drifting Dots + Stories Scroll Progress -->
+  <div id="grid-overlay">
+    <div class="grid-horizontal-line"></div>
+    <div class="grid-lines">
+      <div class="grid-line"><div class="grid-dot top"></div><div class="grid-dot bottom"></div></div>
+      <div class="grid-line"><div class="grid-dot top"></div><div class="grid-dot bottom"></div></div>
+      <div class="grid-line"><div class="grid-dot top"></div><div class="grid-dot bottom"></div></div>
+      <div class="grid-line"><div class="grid-dot top"></div><div class="grid-dot bottom"></div></div>
+      <div class="grid-line story-progress-container">
+        <div class="grid-dot top"></div>
+        <div class="grid-dot bottom"></div>
+        <div class="story-dashes">
+          <div class="story-dash"><div class="story-dash-fill" id="dash-fill-1"></div></div>
+          <div class="story-dash"><div class="story-dash-fill" id="dash-fill-2"></div></div>
+          <div class="story-dash"><div class="story-dash-fill" id="dash-fill-3"></div></div>
+          <div class="story-dash"><div class="story-dash-fill" id="dash-fill-4"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Authenticated Full AI Engineering Studio -->
+  <main id="workspace-view" class="workspace-shell hidden">
+    <div class="workspace-grid">
+      <aside id="history-sidebar" class="studio-panel spotlight-surface history-sidebar">
+        <div class="sidebar-header">
+          <div>
+            <h3>Saved Analyses</h3>
+            <span id="history-count" class="muted-small">0 stored</span>
+          </div>
+          <button id="fav-filter-btn" class="btn-secondary small" type="button">Starred</button>
+        </div>
+
+        <div class="sidebar-search">
+          <input id="history-search" type="search" placeholder="Filter by title or language..." />
+        </div>
+
+        <div id="history-list" class="history-list">
+          <div class="empty-history">Ask a question or paste code to store your first comparison.</div>
+        </div>
+      </aside>
+
+      <div class="studio-main">
+        <div id="api-key-banner" class="studio-panel api-banner hidden">
+          <span class="banner-badge">Local Mode</span>
+          <p>
+            No LLM key detected in <code>.env</code>. Add <code>GEMINI_API_KEY</code> or <code>OPENAI_API_KEY</code> and restart for live AI synthesis.
+          </p>
+        </div>
+
+        <section class="studio-panel spotlight-surface composer">
+          <div class="composer-top">
+            <div class="composer-title-row">
+              <h2>Analyze &amp; Compare</h2>
+              <span id="studio-detected-badge" class="detect-inline">Auto-detect</span>
+            </div>
+            <div class="composer-top-right">
+              <span id="char-counter">0 / 2000</span>
+              <span class="token-dot">·</span>
+              <span id="est-tokens" class="est-tokens-inline">~120 tokens</span>
+            </div>
+          </div>
+
+          <div class="quick-prompts" id="quick-prompts">
+            <span class="quick-label">Examples:</span>
+            <button type="button" class="quick-link prompt-pill" data-prompt="Write a factorial function and compare the cleanest, fastest way across languages." data-lang="auto">Factorial</button>
+            <button type="button" class="quick-link prompt-pill" data-prompt="#include <stdio.h>&#10;int filter_even(const int *in, int n, int *out) {&#10;    int k = 0;&#10;    for (int i = 0; i < n; i++) {&#10;        if (in[i] % 2 == 0) out[k++] = in[i];&#10;    }&#10;    return k;&#10;}" data-lang="C">C Filter</button>
+            <button type="button" class="quick-link prompt-pill" data-prompt="Find two indices in an array that sum to a target value in O(n) time." data-lang="Java">Two Sum</button>
+            <button type="button" class="quick-link prompt-pill" data-prompt="Fetch 20 API endpoints concurrently with error handling and return parsed JSON." data-lang="Python">Concurrent Fetch</button>
+            <button type="button" class="quick-link prompt-pill" data-prompt="Implement an LRU Cache with O(1) get and put operations." data-lang="C++">LRU Cache</button>
+          </div>
+
+          <form id="analyze-form">
+            <div id="unified-editor-wrap" class="unified-editor-wrap" data-cursor="code">
+              <textarea
+                id="question-input"
+                rows="4"
+                maxlength="2000"
+                class="unified-textarea"
+                placeholder="Ask a programming question, paste code (C, Go, Java, Python, Rust...), or press Ctrl+V to paste a screenshot of your code..."
+              ></textarea>
+
+              <div id="composer-attachments" class="attachment-tray hidden" aria-live="polite"></div>
+
+              <div class="editor-footer">
+                <div class="editor-attach-group">
+                  <input id="screenshot-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" />
+                  <button type="button" id="attach-screenshot-btn" class="editor-attach-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="3" width="18" height="18" rx="2" />
+                      <circle cx="9" cy="9" r="2" />
+                      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                    </svg>
+                    <span>Attach screenshot</span>
+                  </button>
+                  <span class="editor-hint">or paste / drop an image anywhere in the editor</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="console-toolbar">
+              <div class="console-control-group">
+                <label class="inline-label" for="primary-lang-select">Source</label>
+                <select id="primary-lang-select" class="compact-select"></select>
+              </div>
+
+              <div class="console-control-group">
+                <span class="inline-label">Languages</span>
+                <div class="scope-segmented" id="scope-selector">
+                  <button type="button" class="scope-btn active" data-scope="all">All 16</button>
+                  <button type="button" class="scope-btn" data-scope="top5">Top 5</button>
+                  <button type="button" class="scope-btn" data-scope="custom">Custom</button>
+                </div>
+              </div>
+
+              <div class="console-control-group">
+                <span class="inline-label">Default tab</span>
+                <div id="focus-selector" class="focus-selector compact" role="radiogroup" aria-label="Output Focus">
+                  <button type="button" class="focus-pill active" data-lens="overview">Summary</button>
+                  <button type="button" class="focus-pill" data-lens="code">Code</button>
+                  <button type="button" class="focus-pill" data-lens="metrics">Benchmarks</button>
+                  <button type="button" class="focus-pill" data-lens="matrix">Matrix</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="custom-lang-drawer" class="custom-lang-drawer hidden">
+              <div class="drawer-head">
+                <span class="muted-small">Select any combination of target languages to compare:</span>
+                <button type="button" id="clear-targets-btn" class="link-btn">Reset to All 16</button>
+              </div>
+              <div id="compare-chips" class="compare-chips"></div>
+            </div>
+
+            <div class="composer-actions">
+              <div id="analyze-error" class="inline-error hidden"></div>
+              <button type="button" id="toggle-sidebar-btn" class="btn-secondary small magnetic" data-magnetic="0.14">History</button>
+              <button type="submit" id="analyze-submit-btn" class="btn-primary magnetic" data-magnetic="0.16">
+                <span id="analyze-btn-label">Analyze &amp; Compare</span>
+                <svg class="btn-icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section id="loading-state" class="studio-panel loading-panel hidden">
+          <div class="orb-spinner" aria-hidden="true"></div>
+          <div>
+            <h3>Running Multi-Language Analysis...</h3>
+            <p class="muted-small" id="pipeline-status-text">Evaluating succinctness, idioms, and runtime complexity.</p>
+          </div>
+        </section>
+
+        <section id="results-arena" class="results-arena hidden">
+          <!-- Compact Verdict Header -->
+          <div class="studio-panel spotlight-surface verdict-header-bar">
+            <div class="verdict-head">
+              <div>
+                <div class="verdict-meta-line">
+                  <span class="winner-inline"><span class="win-dot" aria-hidden="true"></span> Recommended: <strong id="res-best-lang">Python</strong></span>
+                  <span class="token-dot">·</span>
+                  <span id="res-token-badge" class="token-inline">0 tokens</span>
+                </div>
+                <h2 id="res-title">Problem Title</h2>
+              </div>
+              <div class="verdict-actions">
+                <button id="res-regen-btn" class="btn-secondary small hidden" type="button">Refresh</button>
+                <button id="res-fav-btn" class="btn-secondary small" type="button">Star</button>
+                <button id="export-md-btn" class="btn-secondary small" type="button">Copy MD</button>
+                <button id="download-md-btn" class="btn-secondary small" type="button">Download .md</button>
+              </div>
+            </div>
+
+            <!-- Interactive View Switcher (Shows ONLY the chosen info at a time) -->
+            <div class="lens-bar-wrap">
+              <div id="result-lens-bar" class="result-lens-bar" role="tablist" aria-label="Result View">
+                <div id="lens-tab-indicator" class="lens-tab-indicator" aria-hidden="true"></div>
+                <button type="button" class="lens-tab active" data-lens="overview" role="tab">Summary</button>
+                <button type="button" class="lens-tab" data-lens="code" role="tab">Code &amp; Diff</button>
+                <button type="button" class="lens-tab" data-lens="metrics" role="tab">Benchmarks</button>
+                <button type="button" class="lens-tab" data-lens="matrix" role="tab">Matrix</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lens 1: Concise Overview & Verdict -->
+          <div id="lens-panel-overview" class="lens-panel is-active">
+            <div class="studio-panel spotlight-surface verdict-card">
+              <div id="res-succinct-box" class="succinct-callout">
+                <span class="why-label">Succinctness Verdict</span>
+                <p id="res-succinct-text"></p>
+              </div>
+
+              <p id="res-direct-answer" class="direct-answer"></p>
+
+              <div class="why-best-box">
+                <span class="why-label">Why This Language Wins</span>
+                <p id="res-why-best"></p>
+              </div>
+
+              <div class="lens-quick-jumps">
+                <button type="button" class="btn-primary small jump-lens-btn" data-jump-lens="code">
+                  <span>View Idiomatic Code</span>
+                  <svg class="btn-icon-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </button>
+                <button type="button" class="btn-secondary small jump-lens-btn" data-jump-lens="metrics">Inspect Benchmark Scores</button>
+              </div>
+
+              <div class="followup-row" id="followup-row">
+                <span class="muted-small">Refine:</span>
+                <button type="button" class="btn-ghost small followup-btn" data-refine="Optimize this further for O(1) auxiliary space where possible.">Optimize Space</button>
+                <button type="button" class="btn-ghost small followup-btn" data-refine="Show an async or concurrent implementation with error handling.">Make Concurrent</button>
+                <button type="button" class="btn-ghost small followup-btn" data-refine="Include unit-test assertions and edge cases (empty input, duplicates).">Add Edge Tests</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lens 2: Focused Code & Split Diff Workbench -->
+          <div id="lens-panel-code" class="lens-panel hidden">
+            <div class="studio-panel spotlight-surface code-workbench" data-cursor="code">
+              <div class="workbench-header">
+                <div id="code-tabs" class="code-tabs"></div>
+                <div class="workbench-controls">
+                  <button id="split-view-btn" class="btn-secondary small" type="button">Split View</button>
+                  <button id="copy-code-btn" class="btn-secondary small" type="button">Copy Code</button>
+                </div>
+              </div>
+              <div id="code-meta-strip" class="code-meta-strip"></div>
+              <div id="single-code-pane">
+                <pre class="code-pre"><code id="code-display" class="code-display"></code></pre>
+              </div>
+              <div id="split-code-pane" class="split-code-pane hidden">
+                <div class="split-col">
+                  <div class="split-col-head" id="split-left-head">Starting</div>
+                  <pre class="code-pre"><code id="split-left-code" class="code-display"></code></pre>
+                </div>
+                <div class="split-col">
+                  <div class="split-col-head" id="split-right-head">Recommended</div>
+                  <pre class="code-pre"><code id="split-right-code" class="code-display"></code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lens 3: Scores & Interactive 5-Axis Radar -->
+          <div id="lens-panel-metrics" class="lens-panel hidden">
+            <div class="metric-filter-row" id="metric-filter-row">
+              <span class="muted-small">Filter metric breakdown:</span>
+              <button type="button" class="btn-secondary small active" data-metric="all">All Pillars</button>
+              <button type="button" class="btn-secondary small" data-metric="syntax">Syntax Only</button>
+              <button type="button" class="btn-secondary small" data-metric="approach">Idioms Only</button>
+              <button type="button" class="btn-secondary small" data-metric="speed">Speed Only</button>
+            </div>
+            <div class="benchmark-grid">
+              <div class="studio-panel spotlight-surface radar-card">
+                <div class="card-header">
+                  <h3>5-Axis Profile</h3>
+                  <span class="muted-small">Hover nodes</span>
+                </div>
+                <div class="radar-wrap">
+                  <div id="radar-chart-container" class="radar-container"></div>
+                  <div id="radar-tooltip" class="radar-tooltip hidden" role="status"></div>
+                </div>
+                <div id="radar-legend" class="radar-legend"></div>
+              </div>
+
+              <div id="pillar-cards" class="pillar-cards"></div>
+            </div>
+          </div>
+
+          <!-- Lens 4: Compact Complexity & Trade-off Matrix -->
+          <div id="lens-panel-matrix" class="lens-panel hidden">
+            <div class="studio-panel spotlight-surface matrix-table-card">
+              <div class="card-header">
+                <h3>Language Trade-Off Matrix</h3>
+                <span class="muted-small">Click any row to open its code</span>
+              </div>
+              <div id="matrix-table-wrap" class="matrix-table-wrap"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Centered Auth Modal -->
+  <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Account Authentication">
+    <div class="studio-panel spotlight-surface modal-auth-card">
+      <div class="modal-top-bar">
+        <span class="studio-kicker">VERIFIED EMAIL ACCESS</span>
+        <button id="close-auth-modal" class="btn-ghost small" type="button" aria-label="Close">Close</button>
+      </div>
+
+      <div class="auth-tabs" id="auth-tabs">
+        <div class="auth-tab-indicator" id="auth-tab-indicator" aria-hidden="true"></div>
+        <button type="button" class="auth-tab active" data-tab="login">Sign In</button>
+        <button type="button" class="auth-tab" data-tab="signup">Create Account</button>
+      </div>
+
+      <div id="auth-alert" class="alert hidden" role="alert"></div>
+
+      <div id="google-auth-wrap" class="google-auth-wrap hidden">
+        <button type="button" id="google-signin-btn" class="btn-google full-width">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.3-2.04 3.01l3.3 2.56c1.93-1.78 3.04-4.4 3.04-7.52 0-.72-.06-1.41-.19-2.08H12z"/>
+            <path fill="#34A853" d="M12 22c2.75 0 5.05-.91 6.73-2.46l-3.3-2.56c-.91.61-2.08.97-3.43.97-2.64 0-4.88-1.78-5.68-4.18H2.91v2.63A10 10 0 0 0 12 22z"/>
+            <path fill="#4A90E2" d="M6.32 13.77A6 6 0 0 1 6 12c0-.61.11-1.21.32-1.77V7.6H2.91A10 10 0 0 0 2 12c0 1.61.39 3.14 1.07 4.4l3.25-2.63z"/>
+            <path fill="#FBBC05" d="M12 6.05c1.5 0 2.84.52 3.9 1.53l2.92-2.92C17.04 3 14.74 2 12 2A10 10 0 0 0 2.91 7.6l3.41 2.63C7.12 7.83 9.36 6.05 12 6.05z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+        <div class="auth-divider"><span>or use email</span></div>
+      </div>
+
+      <form id="login-form" class="auth-form is-active">
+        <div class="form-intro">
+          <h2>Welcome back</h2>
+          <p>Sign in with your verified email to open your benchmark studio.</p>
+        </div>
+
+        <div class="field">
+          <label for="login-email">Gmail or Email Address</label>
+          <input id="login-email" type="email" autocomplete="email" placeholder="yourname@gmail.com" required />
+        </div>
+
+        <div class="field">
+          <label for="login-password">Password</label>
+          <div class="password-wrap">
+            <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+            <button type="button" class="toggle-pw-btn" data-target="login-password">Show</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary full-width magnetic" data-magnetic="0.14" id="login-submit">
+          <span>Sign In to Studio</span>
+          <svg class="btn-icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      </form>
+
+      <form id="signup-form" class="auth-form hidden">
+        <div class="form-intro">
+          <h2>Create Account</h2>
+          <p>Use your real Gmail/email address—we verify the mail domain and send a 6-digit code.</p>
+        </div>
+
+        <div class="field">
+          <label for="signup-name">Full Name</label>
+          <input id="signup-name" type="text" autocomplete="name" placeholder="Alex Rivera" minlength="2" maxlength="60" required />
+        </div>
+
+        <div class="field-row-2">
+          <div class="field">
+            <label for="signup-email">Real Gmail / Email</label>
+            <input id="signup-email" type="email" autocomplete="email" placeholder="yourname@gmail.com" required />
+          </div>
+          <div class="field">
+            <label for="signup-language">Default Language</label>
+            <select id="signup-language"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="signup-password">Password</label>
+          <div class="password-wrap">
+            <input id="signup-password" type="password" autocomplete="new-password" placeholder="Min 8 chars, upper, lower &amp; digit" required />
+            <button type="button" class="toggle-pw-btn" data-target="signup-password">Show</button>
+          </div>
+          <div class="strength-track" aria-hidden="true">
+            <div id="password-strength-bar" class="strength-bar"></div>
+          </div>
+          <small id="password-strength-hint" class="field-hint">Use 8+ chars with uppercase, lowercase, and a number.</small>
+        </div>
+
+        <button type="submit" class="btn-primary full-width magnetic" data-magnetic="0.14" id="signup-submit">
+          <span>Send Verification Code</span>
+          <svg class="btn-icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      </form>
+
+      <form id="verify-form" class="auth-form hidden">
+        <div class="verify-header">
+          <h3>Verify Your Gmail</h3>
+          <p id="verify-subtitle">Check your inbox at <strong id="verify-email-label"></strong></p>
+        </div>
+
+        <div id="otp-verify-section">
+          <div class="field">
+            <label for="otp-digit-0">6-Digit Security Code</label>
+            <div class="otp-grid" id="otp-grid">
+              <input id="otp-digit-0" class="otp-slot" type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1" />
+              <input id="otp-digit-1" class="otp-slot" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2" />
+              <input id="otp-digit-2" class="otp-slot" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3" />
+              <input id="otp-digit-3" class="otp-slot" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4" />
+              <input id="otp-digit-4" class="otp-slot" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5" />
+              <input id="otp-digit-5" class="otp-slot" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6" />
+            </div>
+            <input id="verify-code" type="hidden" />
+          </div>
+
+          <button type="submit" class="btn-primary full-width magnetic" data-magnetic="0.14" id="verify-submit">
+            <span>Verify &amp; Enter Studio</span>
+            <svg class="btn-icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+
+          <div class="verify-actions">
+            <button type="button" id="resend-code-btn" class="link-btn">Resend Code</button>
+            <button type="button" id="back-to-auth-btn" class="link-btn">Back to Sign In</button>
+          </div>
+        </div>
+
+        <div id="firebase-verify-section" class="hidden">
+          <p class="verify-link-note">
+            Google Firebase has dispatched a verification link to your Gmail inbox. Open the link to confirm ownership of your Gmail account, then press continue below.
+          </p>
+          <button type="button" id="firebase-check-verified-btn" class="btn-primary full-width">
+            <span>I've Verified My Gmail — Continue</span>
+            <svg class="btn-icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+          <div class="verify-actions">
+            <button type="button" id="firebase-resend-link-btn" class="link-btn">Resend Verification Email</button>
+            <button type="button" id="firebase-back-btn" class="link-btn">Back to Sign In</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal (Ctrl+K) -->
+  <div id="cmd-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="studio-panel cmd-card">
+      <div class="cmd-search-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input id="cmd-input" type="text" placeholder="Type a command or jump to a benchmark..." autocomplete="off" />
+        <kbd>Esc</kbd>
+      </div>
+      <div id="cmd-list" class="cmd-list"></div>
+    </div>
+  </div>
+
+  <!-- Account Telemetry Modal -->
+  <div id="account-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+    <div class="studio-panel spotlight-surface modal-card">
+      <div class="modal-top-bar">
+        <h3 id="account-modal-title">Account &amp; Token Telemetry</h3>
+        <button id="close-account-modal" class="btn-ghost small" type="button">Close</button>
+      </div>
+      <div class="profile-summary">
+        <div class="avatar lg" id="modal-avatar">W</div>
+        <div>
+          <div class="profile-name" id="modal-name">Developer</div>
+          <div class="profile-email" id="modal-email">email@example.com</div>
+        </div>
+      </div>
+      <div class="telemetry-grid">
+        <div class="telemetry-box"><span class="t-label">Total Queries</span><strong id="stat-queries">0</strong></div>
+        <div class="telemetry-box"><span class="t-label">0-Token Cache Hits</span><strong id="stat-cache-hits">0</strong></div>
+        <div class="telemetry-box"><span class="t-label">Today's Tokens</span><strong id="stat-daily-tokens">0</strong></div>
+        <div class="telemetry-box"><span class="t-label">Lifetime Tokens</span><strong id="stat-total-tokens">0</strong></div>
+      </div>
+      <div class="budget-bar-wrap">
+        <div class="label-row">
+          <span class="muted-small">Daily Token Guardrail</span>
+          <span id="budget-pct-label" class="muted-small">0 / 50,000</span>
+        </div>
+        <div class="score-bar-track"><div id="budget-bar-fill" class="score-bar-fill" style="width:0%;background:#d49a59"></div></div>
+      </div>
+      <div class="field">
+        <label for="modal-pref-lang">Default Starting Language</label>
+        <div class="inline-form">
+          <select id="modal-pref-lang"></select>
+          <button id="save-pref-btn" class="btn-primary" type="button">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <!-- Full-screen WebGL Canvas (last element) -->
+  <canvas id="webgl"></canvas>
+
+  <script type="module" src="/js/scene3d.js"></script>
+  <script src="/js/syntax.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

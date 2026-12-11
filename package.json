@@ -1,0 +1,21 @@
+{
+  "name": "wowcody",
+  "version": "1.0.0",
+  "description": "WowCody - AI Programming Assistant that answers coding questions and compares alternative languages on syntax, approach, and time efficiency.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "ai",
+    "programming-assistant",
+    "llm",
+    "code-comparison",
+    "nodejs"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
