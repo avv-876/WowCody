@@ -1,0 +1,14 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "WowCody Studio",
+        "supportEmail": "support@wowcody.app",
+        "authorizedRedirectUris": [
+          "http://localhost:3000"
+        ]
+      }
+    }
+  }
+}

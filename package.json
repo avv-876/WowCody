@@ -5,7 +5,13 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node scripts/test-app.js",
+    "check:secrets": "node scripts/check-secrets.js",
+    "check:firebase": "node scripts/check-firebase.js",
+    "vault:status": "node scripts/vault-cli.js status",
+    "vault:seal": "node scripts/vault-cli.js seal",
+    "vault:external": "node scripts/vault-cli.js export-external"
   },
   "keywords": [
     "ai",

@@ -1,6 +1,7 @@
 const https = require('https');
 const { URL } = require('url');
 const { SUPPORTED_LANGUAGES } = require('./auth');
+const { secrets } = require('./secrets');
 
 // Ultra-compact system prompt to minimize per-request token spend
 const SYSTEM_PROMPT = [
@@ -57,19 +58,29 @@ function detectCodeLanguage(code, fallback = 'Python') {
 }
 
 function resolveProviderConfig() {
-  const pref = String(process.env.LLM_PROVIDER || 'auto').trim().toLowerCase();
-  const hasGemini = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
-  const hasOpenAI = Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim());
+  const pref = (secrets.get('LLM_PROVIDER') || 'auto').toLowerCase();
+  const hasGemini = secrets.has('GEMINI_API_KEY');
+  const hasOpenAI = secrets.has('OPENAI_API_KEY');
+  const geminiModel = secrets.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
+  const openAiModel = secrets.get('OPENAI_MODEL') || 'gpt-4o-mini';
 
   if (pref === 'gemini' && hasGemini) {
-    return { provider: 'gemini', model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite' };
+    return { provider: 'gemini', model: geminiModel };
   }
   if (pref === 'openai' && hasOpenAI) {
-    return { provider: 'openai', model: process.env.OPENAI_MODEL || 'gpt-4o-mini' };
+    return { provider: 'openai', model: openAiModel };
   }
-  if (pref === 'auto') {
-    if (hasGemini) return { provider: 'gemini', model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite' };
-    if (hasOpenAI) return { provider: 'openai', model: process.env.OPENAI_MODEL || 'gpt-4o-mini' };
+  if (pref === 'auto' || pref === 'race' || pref === 'fastest' || pref === 'best') {
+    if (hasGemini && hasOpenAI) {
+      return {
+        provider: 'auto-race',
+        model: `${geminiModel} + ${openAiModel} (Fastest)`,
+        geminiModel,
+        openAiModel
+      };
+    }
+    if (hasGemini) return { provider: 'gemini', model: geminiModel };
+    if (hasOpenAI) return { provider: 'openai', model: openAiModel };
   }
   return { provider: 'offline', model: 'wowcody-local-engine' };
 }
@@ -95,8 +106,11 @@ function selectComparisonLanguages(primaryLanguage, requestedTargets = []) {
   return chosen;
 }
 
-function postJsonRaw(urlString, headers, bodyObj, timeoutMs, family) {
+function postJsonRaw(urlString, headers, bodyObj, timeoutMs, family, signal) {
   return new Promise((resolve, reject) => {
+    if (signal && signal.aborted) {
+      return reject(Object.assign(new Error('Request aborted'), { isAborted: true }));
+    }
     const parsed = new URL(urlString);
     const payload = JSON.stringify(bodyObj);
     const opts = {
@@ -112,10 +126,21 @@ function postJsonRaw(urlString, headers, bodyObj, timeoutMs, family) {
     };
     if (family) opts.family = family;
 
+    let settled = false;
+    const finishErr = (err) => {
+      if (settled) return;
+      settled = true;
+      if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+      reject(err);
+    };
+
     const req = https.request(opts, (res) => {
       const chunks = [];
       res.on('data', (d) => chunks.push(d));
       res.on('end', () => {
+        if (settled) return;
+        settled = true;
+        if (signal && onAbort) signal.removeEventListener('abort', onAbort);
         const raw = Buffer.concat(chunks).toString('utf8');
         let json = null;
         try {
@@ -127,25 +152,34 @@ function postJsonRaw(urlString, headers, bodyObj, timeoutMs, family) {
           const msg =
             (json && json.error && (json.error.message || JSON.stringify(json.error))) ||
             `HTTP ${res.statusCode}: ${raw.slice(0, 220)}`;
-          reject(new Error(msg));
+          reject(new Error(secrets.redactText(msg)));
         }
       });
     });
+
+    const onAbort = () => {
+      const err = Object.assign(new Error('Request aborted'), { isAborted: true });
+      req.destroy(err);
+      finishErr(err);
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+
     req.setTimeout(timeoutMs, () => req.destroy(new Error('LLM request timed out')));
-    req.on('error', reject);
+    req.on('error', finishErr);
     req.write(payload);
     req.end();
   });
 }
 
-async function postJson(urlString, headers, bodyObj, timeoutMs = 60000) {
+async function postJson(urlString, headers, bodyObj, timeoutMs = 45000, signal = null) {
   try {
-    return await postJsonRaw(urlString, headers, bodyObj, timeoutMs);
+    return await postJsonRaw(urlString, headers, bodyObj, timeoutMs, undefined, signal);
   } catch (err) {
+    if (err && err.isAborted) throw err;
     // Retry forcing IPv4 in case dual-stack DNS/IPv6 fails on Windows
     if (/ENOTFOUND|EAI_AGAIN|ENETUNREACH/i.test(err.message || err.code || '')) {
       try {
-        return await postJsonRaw(urlString, headers, bodyObj, timeoutMs, 4);
+        return await postJsonRaw(urlString, headers, bodyObj, timeoutMs, 4, signal);
       } catch (retryErr) {
         retryErr.isNetworkError = true;
         throw retryErr;
@@ -249,8 +283,8 @@ function buildUserPrompt(question, codeSnippet, langs, hasImages = false) {
   return prompt;
 }
 
-async function callGemini(model, userPrompt, maxOutputTokens, images = []) {
-  const apiKey = process.env.GEMINI_API_KEY.trim();
+async function callGemini(model, userPrompt, maxOutputTokens, images = [], signal = null) {
+  const apiKey = secrets.get('GEMINI_API_KEY');
   const cleanModel = String(model || '').trim().replace(/^models\//i, '');
   const encodedModel = encodeURIComponent(cleanModel);
   const encodedKey = encodeURIComponent(apiKey);
@@ -297,13 +331,14 @@ async function callGemini(model, userPrompt, maxOutputTokens, images = []) {
 
   async function requestEndpoint(url) {
     try {
-      return await postJson(url, {}, buildBody({ withThinking: true, withTemperature: true }));
+      return await postJson(url, {}, buildBody({ withThinking: true, withTemperature: true }), 45000, signal);
     } catch (err) {
+      if (err && err.isAborted) throw err;
       if (/thinking|temperature/i.test(err.message)) {
         return await postJson(url, {}, buildBody({
           withThinking: !/thinking/i.test(err.message),
           withTemperature: !/temperature/i.test(err.message)
-        }));
+        }), 45000, signal);
       }
       throw err;
     }
@@ -313,6 +348,7 @@ async function callGemini(model, userPrompt, maxOutputTokens, images = []) {
   try {
     data = await requestEndpoint(primaryEndpoint);
   } catch (err) {
+    if (err && err.isAborted) throw err;
     if (/HTTP 401|HTTP 403|HTTP 404|API_KEY|not supported/i.test(err.message)) {
       data = await requestEndpoint(secondaryEndpoint);
     } else {
@@ -343,9 +379,9 @@ async function callGemini(model, userPrompt, maxOutputTokens, images = []) {
   };
 }
 
-async function callOpenAI(model, userPrompt, maxOutputTokens, images = []) {
-  const apiKey = process.env.OPENAI_API_KEY.trim();
-  const baseUrl = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+async function callOpenAI(model, userPrompt, maxOutputTokens, images = [], signal = null) {
+  const apiKey = secrets.get('OPENAI_API_KEY');
+  const baseUrl = (secrets.get('OPENAI_BASE_URL') || 'https://api.openai.com/v1').replace(/\/+$/, '');
   const endpoint = `${baseUrl}/chat/completions`;
 
   const hasImgs = Array.isArray(images) && images.length > 0;
@@ -372,7 +408,7 @@ async function callOpenAI(model, userPrompt, maxOutputTokens, images = []) {
     ]
   };
 
-  const data = await postJson(endpoint, { Authorization: `Bearer ${apiKey}` }, body);
+  const data = await postJson(endpoint, { Authorization: `Bearer ${apiKey}` }, body, 45000, signal);
 
   const text =
     data.choices &&
@@ -395,7 +431,7 @@ async function callOpenAI(model, userPrompt, maxOutputTokens, images = []) {
 }
 
 // Curated offline algorithmic engine for immediate testing before an API key is configured
-function runOfflineAnalyzer(question, langs) {
+function runOfflineAnalyzer(question, langs, codeSnippet = '') {
   const qLower = String(question || '').toLowerCase();
 
   const templates = {
@@ -456,7 +492,7 @@ function runOfflineAnalyzer(question, langs) {
           timeComplexity: 'O(1) batch latency', spaceComplexity: 'O(n)', locEstimate: 16,
           syntaxNote: 'Explicit err handling adds lines; goroutine launch is one keyword.',
           approachNote: 'Goroutines + WaitGroup scale seamlessly across CPU cores.',
-          efficiencyNote: '2KB goroutine stacks yield unmatched throughput and low RAM.',
+          efficiencyNote: 'Lightweight goroutine stacks support high concurrency with low per-task RAM.',
           code: `func fetchAll(urls []string) [][]byte {\n    var wg sync.WaitGroup\n    out := make([][]byte, len(urls))\n    for i, u := range urls {\n        wg.Add(1)\n        go func(idx int, url string) {\n            defer wg.Done()\n            if resp, err := http.Get(url); err == nil {\n                defer resp.Body.Close()\n                out[idx], _ = io.ReadAll(resp.Body)\n            }\n        }(i, u)\n    }\n    wg.Wait()\n    return out\n}`
         },
         Python: {
@@ -534,7 +570,7 @@ function runOfflineAnalyzer(question, langs) {
           timeComplexity: 'O(n)', spaceComplexity: 'O(k) categories', locEstimate: 9,
           syntaxNote: 'Context manager + csv.DictReader + defaultdict eliminate boilerplate.',
           approachNote: 'Generator-based file iteration keeps memory constant O(k).',
-          efficiencyNote: 'Fast enough for multi-hundred-MB files; C-backed csv module.',
+          efficiencyNote: 'Streaming iteration handles large files with bounded memory; C-backed csv module.',
           code: `import csv\nfrom collections import defaultdict\n\ndef sum_by_category(path, min_val):\n    totals = defaultdict(float)\n    with open(path, newline='') as f:\n        for row in csv.DictReader(f):\n            val = float(row['amount'])\n            if val >= min_val:\n                totals[row['category']] += val\n    return dict(totals)`
         },
         Java: {
@@ -703,7 +739,8 @@ function generateGenericStub(lang, question) {
 }
 
 const GEMINI_FALLBACK_CHAIN = [
-  'gemini-2.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
   'gemini-2.5-flash-lite',
   'gemini-2.0-flash'
 ];
@@ -718,7 +755,7 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-async function callGeminiWithFallback(primaryModel, userPrompt, maxOutputTokens, images = []) {
+async function callGeminiWithFallback(primaryModel, userPrompt, maxOutputTokens, images = [], signal = null) {
   const candidates = [];
   const pushUnique = (m) => {
     const clean = String(m || '').trim().replace(/^models\//i, '');
@@ -729,24 +766,151 @@ async function callGeminiWithFallback(primaryModel, userPrompt, maxOutputTokens,
 
   let lastErr = null;
   for (let i = 0; i < candidates.length; i++) {
+    if (signal && signal.aborted) {
+      throw Object.assign(new Error('Request aborted'), { isAborted: true });
+    }
     const modelName = candidates[i];
     try {
-      const res = await callGemini(modelName, userPrompt, maxOutputTokens, images);
+      const res = await callGemini(modelName, userPrompt, maxOutputTokens, images, signal);
       return { ...res, actualModel: modelName };
     } catch (err) {
+      if (err && err.isAborted) throw err;
       lastErr = err;
       const errMsg = err && err.message ? err.message : '';
-      // If a model rejects thinking/image or experiences high demand/404, try the next fallback model
+      // If a model rejects thinking/image, is retired, or experiences high demand/404, try the next fallback model
       const recoverable =
-        isTransientDemandError(errMsg) || /HTTP 404|not found|not supported/i.test(errMsg);
+        isTransientDemandError(errMsg) ||
+        /HTTP 404|not found|not supported|no longer available|deprecated|retired/i.test(errMsg);
       if (!recoverable || i === candidates.length - 1) {
         if (!recoverable) throw err;
       } else {
-        await sleep(550);
+        await sleep(300);
       }
     }
   }
   throw lastErr || new Error('All Gemini models are currently unavailable.');
+}
+
+function scoreCandidateQuality(parsed, langs) {
+  const rawLangs = Array.isArray(parsed && parsed.languages) ? parsed.languages : [];
+  if (!rawLangs.length) return { score: 0, isComplete: false };
+
+  let validLangs = 0;
+  let substantiveCodeCount = 0;
+  for (const langName of langs) {
+    const item = rawLangs.find((x) => String(x && x.language || '').toLowerCase() === langName.toLowerCase());
+    if (!item) continue;
+    validLangs++;
+    const code = String(item.code || '').trim();
+    if (code && !/^\/\/\s*Solution in\b/i.test(code) && code.length >= 10) {
+      substantiveCodeCount++;
+    }
+  }
+
+  const coverageRatio = validLangs / Math.max(1, langs.length);
+  const codeRatio = substantiveCodeCount / Math.max(1, langs.length);
+  const hasNarrative =
+    Boolean(parsed && String(parsed.directAnswer || '').trim().length >= 20) &&
+    Boolean(parsed && String(parsed.whyBest || '').trim().length >= 15);
+  const hasBestMatch = Boolean(
+    parsed &&
+      langs.some((l) => l.toLowerCase() === String(parsed.bestLanguage || '').trim().toLowerCase())
+  );
+
+  const score = Math.round(
+    coverageRatio * 45 + codeRatio * 35 + (hasNarrative ? 12 : 0) + (hasBestMatch ? 8 : 0)
+  );
+  const isComplete = coverageRatio >= 0.85 && codeRatio >= 0.75 && hasNarrative;
+  return { score, isComplete };
+}
+
+/**
+ * Races Gemini and OpenAI concurrently when both keys are configured.
+ * The first candidate that produces a complete, quality-validated response wins immediately
+ * and aborts the slower request; if the first is incomplete/partial or fails, the second finishes.
+ */
+async function raceGeminiAndOpenAI({ geminiModel, openAiModel, userPrompt, maxOutputTokens, images = [], langs = [] }) {
+  const geminiCtrl = new AbortController();
+  const openaiCtrl = new AbortController();
+
+  const tasks = [
+    {
+      provider: 'gemini',
+      defaultModel: geminiModel,
+      otherCtrl: openaiCtrl,
+      run: () => callGeminiWithFallback(geminiModel, userPrompt, maxOutputTokens, images, geminiCtrl.signal)
+    },
+    {
+      provider: 'openai',
+      defaultModel: openAiModel,
+      otherCtrl: geminiCtrl,
+      run: () => callOpenAI(openAiModel, userPrompt, maxOutputTokens, images, openaiCtrl.signal)
+    }
+  ];
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let remaining = tasks.length;
+    let bestPartial = null;
+    const errors = [];
+
+    tasks.forEach((task) => {
+      const t0 = Date.now();
+      task
+        .run()
+        .then((res) => {
+          if (settled) return;
+          const latencyMs = Date.now() - t0;
+          const modelUsed = res.actualModel || task.defaultModel;
+          const quality = scoreCandidateQuality(res.parsed, langs);
+          const candidate = {
+            provider: task.provider,
+            model: modelUsed,
+            response: res,
+            latencyMs,
+            quality
+          };
+
+          if (quality.isComplete) {
+            settled = true;
+            task.otherCtrl.abort();
+            resolve(candidate);
+            return;
+          }
+
+          if (!bestPartial || quality.score > bestPartial.quality.score) {
+            bestPartial = candidate;
+          }
+          remaining--;
+          if (remaining === 0) {
+            settled = true;
+            if (bestPartial) resolve(bestPartial);
+            else reject(errors[0] || new Error('No provider returned a valid response.'));
+          }
+        })
+        .catch((err) => {
+          if (settled) return;
+          if (!err || !err.isAborted) errors.push(err);
+          remaining--;
+          if (remaining === 0) {
+            settled = true;
+            if (bestPartial) {
+              resolve(bestPartial);
+            } else {
+              const combinedMsg = errors.map((e) => e && e.message).filter(Boolean).join(' | ');
+              const finalErr = new Error(combinedMsg || 'Both Gemini and OpenAI requests failed.');
+              finalErr.isNetworkError = errors.length > 0 && errors.every((e) => Boolean(e && e.isNetworkError));
+              finalErr.allTransient = errors.length > 0 && errsAllTransient(errors);
+              reject(finalErr);
+            }
+          }
+        });
+    });
+  });
+}
+
+function errsAllTransient(errors) {
+  return errors.every((e) => isTransientDemandError(e && e.message));
 }
 
 async function analyzeProgrammingQuestion({
@@ -779,41 +943,66 @@ async function analyzeProgrammingQuestion({
       provider: 'offline',
       model: 'wowcody-local-engine',
       tokens: { prompt: 0, completion: 0, total: 0 },
+      latencyMs: 0,
       langs
     };
   }
 
   const userPrompt = buildUserPrompt(question, codeSnippet, langs, cleanImages.length > 0);
+  const tStart = Date.now();
   let response;
   let actualProvider = config.provider;
   let actualModel = config.model;
+  let latencyMs = 0;
 
   try {
-    if (config.provider === 'gemini') {
+    if (config.provider === 'auto-race') {
+      const winner = await raceGeminiAndOpenAI({
+        geminiModel: config.geminiModel,
+        openAiModel: config.openAiModel,
+        userPrompt,
+        maxOutputTokens,
+        images: cleanImages,
+        langs
+      });
+      response = winner.response;
+      actualProvider = winner.provider;
+      actualModel = winner.model;
+      latencyMs = winner.latencyMs;
+    } else if (config.provider === 'gemini') {
       response = await callGeminiWithFallback(config.model, userPrompt, maxOutputTokens, cleanImages);
       actualModel = response.actualModel || config.model;
+      latencyMs = Date.now() - tStart;
     } else {
       response = await callOpenAI(config.model, userPrompt, maxOutputTokens, cleanImages);
+      latencyMs = Date.now() - tStart;
     }
   } catch (err) {
-    // Try OpenAI backup if configured when Gemini fails
-    const hasOpenAI = Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim());
+    // Try OpenAI backup if configured when single-provider Gemini fails
+    const hasOpenAI = secrets.has('OPENAI_API_KEY');
     if (config.provider === 'gemini' && hasOpenAI && isTransientDemandError(err.message)) {
-      const openAiModel = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+      const openAiModel = secrets.get('OPENAI_MODEL') || 'gpt-4o-mini';
       response = await callOpenAI(openAiModel, userPrompt, maxOutputTokens, cleanImages);
       actualProvider = 'openai';
       actualModel = openAiModel;
-    } else if (isTransientDemandError(err.message) || err.isNetworkError) {
-      // Seamless degraded fallback so high-demand spikes never block the user workflow
+      latencyMs = Date.now() - tStart;
+    } else if (
+      err.allTransient ||
+      isTransientDemandError(err.message) ||
+      err.isNetworkError ||
+      /no credits|billing|no longer available|deprecated|retired/i.test(String(err.message || ''))
+    ) {
+      // Seamless degraded fallback so high-demand spikes, billing limits, or retired models never block the user workflow
       const fallbackResult = runOfflineAnalyzer(question, langs, codeSnippet);
       fallbackResult.directAnswer =
-        `[Cloud fallback — upstream API reported high demand] ${fallbackResult.directAnswer}`;
+        `[Local fallback — cloud API returned: ${secrets.redactText(err.message).slice(0, 140)}] ${fallbackResult.directAnswer}`;
       return {
         result: fallbackResult,
         provider: 'offline',
         model: 'wowcody-fallback-engine',
         tokens: { prompt: 0, completion: 0, total: 0 },
-        fallbackNotice: `Upstream model (${config.model}) is temporarily overloaded; showing instant local analysis.`,
+        latencyMs: Date.now() - tStart,
+        fallbackNotice: `Cloud LLM unavailable (${secrets.redactText(err.message).slice(0, 120)}); showing instant local analysis.`,
         langs
       };
     } else {
@@ -826,6 +1015,7 @@ async function analyzeProgrammingQuestion({
     provider: actualProvider,
     model: actualModel,
     tokens: response.tokens,
+    latencyMs,
     langs
   };
 }

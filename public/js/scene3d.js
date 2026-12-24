@@ -35,13 +35,6 @@ let prevCursorX = cursorX;
 let prevCursorY = cursorY;
 
 const cursorEmbers = [];
-const clickRipples = [];
-const pondRipples = [];
-const shaderRipplesData = Array.from({ length: 12 }, () => ({ x: -10, y: -10, t: -999, s: 0 }));
-let shaderRippleHead = 0;
-let lastRippleCursorX = window.innerWidth / 2;
-let lastRippleCursorY = window.innerHeight / 2;
-let lastRippleSpawnMs = 0;
 let lastShaderTime = 0;
 
 // Pour Scroll liquid physics + micro-bubbles
@@ -87,33 +80,6 @@ function resizeFxCanvas() {
   }
 }
 
-function spawnPondRipple(x, y, strength = 0.65) {
-  if (prefersReduced) return;
-  const maxR = strength > 1.0 ? 155 : 92;
-  pondRipples.push({
-    x,
-    y,
-    radius: 4,
-    maxRadius: maxR,
-    speed: strength > 1.0 ? 175 : 132,
-    strength,
-    life: 1
-  });
-  if (pondRipples.length > 26) pondRipples.shift();
-
-  // Mirror into Three.js GLSL uRipples ring buffer
-  const aspect = sizes.width / Math.max(1, sizes.height);
-  const uvX = ((x / Math.max(1, sizes.width)) - 0.5) * aspect;
-  const uvY = 0.5 - y / Math.max(1, sizes.height);
-  const nowSec = lastShaderTime;
-  shaderRipplesData[shaderRippleHead] = { x: uvX, y: uvY, t: nowSec, s: strength };
-  shaderRippleHead = (shaderRippleHead + 1) % shaderRipplesData.length;
-  if (shaderUniforms && shaderUniforms.uRipples) {
-    const slot = shaderUniforms.uRipples.value[shaderRippleHead === 0 ? 11 : shaderRippleHead - 1];
-    if (slot) slot.set(uvX, uvY, nowSec, strength);
-  }
-}
-
 function renderFluidStage(elapsed, deltaTime, rawScroll, inWorkspace) {
   if (!fluidCtx) return;
   const w = sizes.width;
@@ -128,17 +94,16 @@ function renderFluidStage(elapsed, deltaTime, rawScroll, inWorkspace) {
 
   const scrollDelta = rawScroll - prevTargetScroll;
   prevTargetScroll = rawScroll;
-  pourSlosh += scrollDelta * 26.0;
-  pourSlosh *= Math.pow(0.88, deltaTime * 60);
-  pourSlosh = Math.max(-1.0, Math.min(1.0, pourSlosh));
+  pourSlosh += scrollDelta * 18.0;
+  pourSlosh *= Math.exp(-10 * deltaTime);
+  pourSlosh = Math.max(-0.85, Math.min(0.85, pourSlosh));
 
-  pourLevel += (targetPour - pourLevel) * Math.min(1, deltaTime * 4.2);
+  pourLevel += (targetPour - pourLevel) * (1 - Math.exp(-10 * deltaTime));
 
   const liquidHeight = h * Math.max(0.02, Math.min(0.96, pourLevel));
   const surfaceY = h - liquidHeight;
-  const tiltPx = pourSlosh * 34;
-  const waveAmp = 5.5 + Math.abs(pourSlosh) * 14.0;
-  const pointerNearMeniscus = Math.max(0, 1 - Math.abs(cursorY - surfaceY) / 110);
+  const tiltPx = pourSlosh * 26;
+  const waveAmp = 4.5 + Math.abs(pourSlosh) * 10.0;
 
   // 1. Liquid coffee/espresso fill path
   fluidCtx.save();
@@ -149,15 +114,7 @@ function renderFluidStage(elapsed, deltaTime, rawScroll, inWorkspace) {
     const tilt = normX * tiltPx;
     const primaryWave = Math.sin(x * 0.009 + elapsed * 2.1) * waveAmp;
     const secondaryWave = Math.cos(x * 0.019 - elapsed * 1.45) * (waveAmp * 0.42);
-    const dx = x - cursorX;
-    const cursorBump =
-      pointerNearMeniscus > 0 && Math.abs(dx) < 150
-        ? Math.sin((dx / 150) * Math.PI * 3.0 - elapsed * 6.0) *
-          Math.exp(-(dx * dx) / 4200) *
-          10.0 *
-          pointerNearMeniscus
-        : 0;
-    const y = surfaceY + tilt + primaryWave + secondaryWave + cursorBump;
+    const y = surfaceY + tilt + primaryWave + secondaryWave;
     if (x === 0) fluidCtx.moveTo(0, y);
     else fluidCtx.lineTo(x, y);
   }
@@ -167,14 +124,14 @@ function renderFluidStage(elapsed, deltaTime, rawScroll, inWorkspace) {
 
   const bodyGrad = fluidCtx.createLinearGradient(0, surfaceY - 12, 0, h);
   if (inWorkspace) {
-    bodyGrad.addColorStop(0, 'rgba(130, 82, 44, 0.14)');
-    bodyGrad.addColorStop(0.18, 'rgba(66, 40, 22, 0.22)');
-    bodyGrad.addColorStop(1, 'rgba(18, 11, 7, 0.34)');
+    bodyGrad.addColorStop(0, 'rgba(158, 30, 58, 0.16)');
+    bodyGrad.addColorStop(0.18, 'rgba(78, 12, 28, 0.26)');
+    bodyGrad.addColorStop(1, 'rgba(20, 4, 9, 0.38)');
   } else {
-    bodyGrad.addColorStop(0, 'rgba(166, 108, 58, 0.24)');
-    bodyGrad.addColorStop(0.14, 'rgba(84, 48, 25, 0.36)');
-    bodyGrad.addColorStop(0.6, 'rgba(38, 22, 12, 0.52)');
-    bodyGrad.addColorStop(1, 'rgba(16, 10, 6, 0.68)');
+    bodyGrad.addColorStop(0, 'rgba(182, 38, 70, 0.28)');
+    bodyGrad.addColorStop(0.14, 'rgba(98, 16, 36, 0.42)');
+    bodyGrad.addColorStop(0.6, 'rgba(48, 8, 19, 0.58)');
+    bodyGrad.addColorStop(1, 'rgba(17, 4, 8, 0.74)');
   }
   fluidCtx.fillStyle = bodyGrad;
   fluidCtx.fill();
@@ -183,12 +140,12 @@ function renderFluidStage(elapsed, deltaTime, rawScroll, inWorkspace) {
   fluidCtx.clip();
   for (let i = 0; i < pourBubbles.length; i++) {
     const b = pourBubbles[i];
-    b.yOffset -= b.speed * deltaTime * (1 + Math.abs(pourSlosh) * 1.8);
+    b.yOffset -= b.speed * deltaTime * (1 + Math.abs(pourSlosh) * 1.4);
     if (b.yOffset < 0) b.yOffset = 1;
     const bx = b.xFrac * w + Math.sin(elapsed * 1.4 + b.driftPhase) * 9;
     const by = surfaceY + 8 + b.yOffset * Math.max(20, liquidHeight - 10);
     if (by > surfaceY + 4 && by < h) {
-      fluidCtx.fillStyle = `rgba(239, 227, 211, ${(b.alpha * (inWorkspace ? 0.5 : 0.9)).toFixed(3)})`;
+      fluidCtx.fillStyle = `rgba(247, 239, 227, ${(b.alpha * (inWorkspace ? 0.5 : 0.9)).toFixed(3)})`;
       fluidCtx.beginPath();
       fluidCtx.arc(bx, by, b.r, 0, Math.PI * 2);
       fluidCtx.fill();
@@ -196,7 +153,7 @@ function renderFluidStage(elapsed, deltaTime, rawScroll, inWorkspace) {
   }
   fluidCtx.restore();
 
-  // 2. Luminous caramel crema meniscus line on top edge of pour
+  // 2. Luminous crimson-ivory meniscus line on top edge of pour
   fluidCtx.save();
   fluidCtx.beginPath();
   for (let x = 0; x <= w + step; x += step) {
@@ -204,23 +161,15 @@ function renderFluidStage(elapsed, deltaTime, rawScroll, inWorkspace) {
     const tilt = normX * tiltPx;
     const primaryWave = Math.sin(x * 0.009 + elapsed * 2.1) * waveAmp;
     const secondaryWave = Math.cos(x * 0.019 - elapsed * 1.45) * (waveAmp * 0.42);
-    const dx = x - cursorX;
-    const cursorBump =
-      pointerNearMeniscus > 0 && Math.abs(dx) < 150
-        ? Math.sin((dx / 150) * Math.PI * 3.0 - elapsed * 6.0) *
-          Math.exp(-(dx * dx) / 4200) *
-          10.0 *
-          pointerNearMeniscus
-        : 0;
-    const y = surfaceY + tilt + primaryWave + secondaryWave + cursorBump;
+    const y = surfaceY + tilt + primaryWave + secondaryWave;
     if (x === 0) fluidCtx.moveTo(0, y);
     else fluidCtx.lineTo(x, y);
   }
-  fluidCtx.strokeStyle = inWorkspace ? 'rgba(212, 154, 89, 0.34)' : 'rgba(232, 182, 124, 0.56)';
+  fluidCtx.strokeStyle = inWorkspace ? 'rgba(224, 109, 130, 0.36)' : 'rgba(232, 126, 146, 0.6)';
   fluidCtx.lineWidth = inWorkspace ? 1.5 : 2.2;
   fluidCtx.stroke();
 
-  fluidCtx.strokeStyle = inWorkspace ? 'rgba(243, 234, 223, 0.14)' : 'rgba(255, 240, 220, 0.3)';
+  fluidCtx.strokeStyle = inWorkspace ? 'rgba(251, 245, 236, 0.16)' : 'rgba(251, 245, 236, 0.36)';
   fluidCtx.lineWidth = 1;
   fluidCtx.stroke();
   fluidCtx.restore();
@@ -230,27 +179,15 @@ function spawnCursorEmber(x, y, vx, vy) {
   if (prefersReduced || !isFinePointer) return;
   const inStudio = document.body.classList.contains('in-workspace');
   cursorEmbers.push({
-    x: x + (Math.random() - 0.5) * 6,
-    y: y + (Math.random() - 0.5) * 6,
-    vx: vx * 0.14 + (Math.random() - 0.5) * 0.6,
-    vy: vy * 0.14 - 0.35 - Math.random() * 0.55,
-    life: inStudio ? 0.5 : 0.95,
-    size: inStudio ? 1.0 + Math.random() * 1.0 : 1.3 + Math.random() * 1.8,
-    color: inStudio ? '235, 216, 192' : Math.random() < 0.5 ? '212, 154, 89' : '239, 227, 211'
+    x: x + (Math.random() - 0.5) * 4,
+    y: y + (Math.random() - 0.5) * 4,
+    vx: vx * 0.12 + (Math.random() - 0.5) * 0.45,
+    vy: vy * 0.12 - 0.25 - Math.random() * 0.4,
+    life: inStudio ? 0.42 : 0.72,
+    size: inStudio ? 1.0 + Math.random() * 0.8 : 1.2 + Math.random() * 1.4,
+    color: inStudio ? '247, 239, 227' : Math.random() < 0.5 ? '224, 109, 130' : '247, 239, 227'
   });
-  if (cursorEmbers.length > 70) cursorEmbers.shift();
-}
-
-function spawnClickRipple(x, y) {
-  if (prefersReduced || !isFinePointer) return;
-  const inStudio = document.body.classList.contains('in-workspace');
-  clickRipples.push({
-    x,
-    y,
-    r: 6,
-    life: inStudio ? 0.55 : 0.95,
-    color: inStudio ? '235, 216, 192' : '212, 154, 89'
-  });
+  if (cursorEmbers.length > 48) cursorEmbers.shift();
 }
 
 function renderCursorFx(deltaTime) {
@@ -261,67 +198,15 @@ function renderCursorFx(deltaTime) {
     const p = cursorEmbers[i];
     p.x += p.vx;
     p.y += p.vy;
-    p.life -= deltaTime * 2.1;
+    p.life -= deltaTime * 2.6;
     if (p.life <= 0) {
       cursorEmbers.splice(i, 1);
       continue;
     }
-    fxCtx.fillStyle = `rgba(${p.color}, ${(p.life * 0.72).toFixed(3)})`;
+    fxCtx.fillStyle = `rgba(${p.color}, ${(p.life * 0.65).toFixed(3)})`;
     fxCtx.beginPath();
     fxCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
     fxCtx.fill();
-  }
-
-  for (let i = pondRipples.length - 1; i >= 0; i--) {
-    const r = pondRipples[i];
-    r.radius += r.speed * deltaTime;
-    const progress = (r.radius - 4) / Math.max(1, r.maxRadius);
-    r.life = 1 - progress;
-    if (r.life <= 0) {
-      pondRipples.splice(i, 1);
-      continue;
-    }
-
-    const fade = Math.pow(r.life, 1.35) * (r.strength > 1.0 ? 0.42 : 0.24);
-    // Outer primary water wave crest
-    fxCtx.strokeStyle = `rgba(239, 227, 211, ${fade.toFixed(3)})`;
-    fxCtx.lineWidth = r.strength > 1.0 ? 1.45 : 1.05;
-    fxCtx.beginPath();
-    fxCtx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
-    fxCtx.stroke();
-
-    // Secondary inner harmonic wave ring
-    if (r.radius > 14) {
-      fxCtx.strokeStyle = `rgba(212, 154, 89, ${(fade * 0.78).toFixed(3)})`;
-      fxCtx.lineWidth = 0.9;
-      fxCtx.beginPath();
-      fxCtx.arc(r.x, r.y, r.radius - 11, 0, Math.PI * 2);
-      fxCtx.stroke();
-    }
-
-    // Subtle third ripple echo on deeper stone drops
-    if (r.strength > 1.0 && r.radius > 28) {
-      fxCtx.strokeStyle = `rgba(239, 227, 211, ${(fade * 0.46).toFixed(3)})`;
-      fxCtx.lineWidth = 0.75;
-      fxCtx.beginPath();
-      fxCtx.arc(r.x, r.y, r.radius - 24, 0, Math.PI * 2);
-      fxCtx.stroke();
-    }
-  }
-
-  for (let i = clickRipples.length - 1; i >= 0; i--) {
-    const r = clickRipples[i];
-    r.r += deltaTime * 150;
-    r.life -= deltaTime * 2.2;
-    if (r.life <= 0) {
-      clickRipples.splice(i, 1);
-      continue;
-    }
-    fxCtx.strokeStyle = `rgba(${r.color}, ${(r.life * 0.65).toFixed(3)})`;
-    fxCtx.lineWidth = 1.25;
-    fxCtx.beginPath();
-    fxCtx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-    fxCtx.stroke();
   }
 }
 
@@ -353,6 +238,10 @@ function bindMagneticElements() {
     el.dataset.magneticBound = '1';
     const strength = Number(el.dataset.magnetic) || 0.16;
 
+    el.addEventListener('mouseenter', () => {
+      el.style.transition = 'none';
+    });
+
     el.addEventListener('mousemove', (e) => {
       if (el.disabled) return;
       const rect = el.getBoundingClientRect();
@@ -362,6 +251,7 @@ function bindMagneticElements() {
     });
 
     el.addEventListener('mouseleave', () => {
+      el.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
       el.style.transform = 'translate3d(0px, 0px, 0)';
     });
   });
@@ -393,13 +283,13 @@ function createSparks() {
     positions[i * 3 + 2] = (Math.random() - 0.5) * 6.5;
 
     if (Math.random() < 0.6) {
-      colors[i * 3] = 0.92;
-      colors[i * 3 + 1] = 0.58 + Math.random() * 0.16;
-      colors[i * 3 + 2] = 0.24 + Math.random() * 0.12;
+      colors[i * 3] = 0.88;
+      colors[i * 3 + 1] = 0.22 + Math.random() * 0.18;
+      colors[i * 3 + 2] = 0.34 + Math.random() * 0.14;
     } else {
-      colors[i * 3] = 0.94;
-      colors[i * 3 + 1] = 0.86 + Math.random() * 0.08;
-      colors[i * 3 + 2] = 0.74 + Math.random() * 0.1;
+      colors[i * 3] = 0.98;
+      colors[i * 3 + 1] = 0.93 + Math.random() * 0.05;
+      colors[i * 3 + 2] = 0.88 + Math.random() * 0.06;
     }
 
     sparkData.push({
@@ -435,23 +325,23 @@ function createBronzeSculpture() {
   scene.add(modelPivot);
 
   const bronzeMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#c88b58'),
-    roughness: 0.34,
-    metalness: 0.93,
+    color: new THREE.Color('#9c243b'),
+    roughness: 0.32,
+    metalness: 0.9,
     flatShading: false
   });
 
   const champagneBronzeMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#ebb884'),
-    emissive: new THREE.Color('#7c4a1e'),
-    emissiveIntensity: 0.22,
-    roughness: 0.24,
-    metalness: 0.95
+    color: new THREE.Color('#f5eadb'),
+    emissive: new THREE.Color('#5c1121'),
+    emissiveIntensity: 0.28,
+    roughness: 0.22,
+    metalness: 0.92
   });
   bronzeCoreMat = champagneBronzeMat;
 
   const steelRingMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#5a6b88'),
+    color: new THREE.Color('#7a5967'),
     roughness: 0.3,
     metalness: 0.92
   });
@@ -546,10 +436,7 @@ function createBackgroundShader() {
     uTime: { value: 0 },
     uResolution: { value: new THREE.Vector2(sizes.width, sizes.height) },
     uMouse: { value: new THREE.Vector2(0, 0) },
-    uScroll: { value: 0 },
-    uRipples: {
-      value: shaderRipplesData.map((r) => new THREE.Vector4(r.x, r.y, r.t, r.s))
-    }
+    uScroll: { value: 0 }
   };
 
   const vertexShader = `
@@ -566,7 +453,6 @@ function createBackgroundShader() {
     uniform vec2 uResolution;
     uniform vec2 uMouse;
     uniform float uScroll;
-    uniform vec4 uRipples[12];
 
     void main() {
       vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution.xy) / uResolution.y;
@@ -592,24 +478,6 @@ function createBackgroundShader() {
       warpedUv.x += sin(uv.y * 1.2 - time * 0.1 - scrollDeform * 1.5) * 0.25;
       warpedUv.y += cos(uv.x * 1.2 + time * 0.18 + scrollDeform * 1.2) * 0.25;
 
-      // Pond ripple radial wave refraction & crema specular caustics
-      float rippleCaustic = 0.0;
-      for (int i = 0; i < 12; i++) {
-        vec4 rp = uRipples[i];
-        float age = uTime - rp.z;
-        if (rp.w > 0.0 && age >= 0.0 && age < 2.8) {
-          vec2 delta = uv - rp.xy;
-          float dist = length(delta);
-          float radius = age * 0.52;
-          float diff = dist - radius;
-          float env = exp(-diff * diff * 260.0) * exp(-age * 1.25) * rp.w;
-          float wave = sin(diff * 54.0) * env;
-          vec2 dir = dist > 0.0001 ? delta / dist : vec2(0.0);
-          warpedUv += dir * wave * 0.055;
-          rippleCaustic += max(0.0, wave) * 0.42;
-        }
-      }
-
       vec2 scrollDrift = vec2(scroll * 0.04, -scroll * 0.02);
       vec2 mouseShift = vec2(uMouse.x * aspect * 0.05, uMouse.y * 0.05);
       warpedUv += scrollDrift + mouseShift;
@@ -628,15 +496,15 @@ function createBackgroundShader() {
       float crispSpecular = pow(max(0.0, 1.0 - abs(waveField - 0.15)), 8.0);
       float crest = wideSheen * 0.5 + crispSpecular * 0.9;
 
-      vec3 c0_shadow = vec3(0.012, 0.008, 0.005);
-      vec3 c0_wave1  = vec3(0.115, 0.062, 0.028);
-      vec3 c0_wave2  = vec3(0.062, 0.032, 0.014);
-      vec3 c0_crest  = vec3(0.46, 0.30, 0.16);
+      vec3 c0_shadow = vec3(0.025, 0.005, 0.011);
+      vec3 c0_wave1  = vec3(0.22, 0.032, 0.068);
+      vec3 c0_wave2  = vec3(0.115, 0.014, 0.034);
+      vec3 c0_crest  = vec3(0.56, 0.22, 0.28);
 
-      vec3 c1_shadow = vec3(0.015, 0.010, 0.007);
-      vec3 c1_wave1  = vec3(0.095, 0.058, 0.034);
-      vec3 c1_wave2  = vec3(0.052, 0.030, 0.018);
-      vec3 c1_crest  = vec3(0.36, 0.24, 0.14);
+      vec3 c1_shadow = vec3(0.028, 0.006, 0.013);
+      vec3 c1_wave1  = vec3(0.18, 0.028, 0.060);
+      vec3 c1_wave2  = vec3(0.095, 0.014, 0.030);
+      vec3 c1_crest  = vec3(0.46, 0.19, 0.24);
 
       float t = smoothstep(0.0, 1.0, scroll);
       vec3 colShadow = mix(c0_shadow, c1_shadow, t);
@@ -648,7 +516,6 @@ function createBackgroundShader() {
       color = mix(color, colWave2, smoothstep(-0.6, 0.2, waveField));
       color = mix(color, colWave1, smoothstep(0.0, 0.8, waveField));
       color += colCrest * crest * 1.4;
-      color += vec3(0.42, 0.28, 0.16) * rippleCaustic;
 
       float vignette = 1.0 - dot(uv, uv) * 0.12;
       color *= vignette;
@@ -702,7 +569,7 @@ function splitTitlesIntoChars() {
           if (part[i] === ' ') {
             newHTML += ' ';
           } else {
-            newHTML += `<span class="char" style="transition-delay: ${delayCounter * 0.032}s">${part[i]}</span>`;
+            newHTML += `<span class="char" style="transition-delay: ${delayCounter * 0.013}s">${part[i]}</span>`;
             delayCounter++;
           }
         }
@@ -796,15 +663,19 @@ function animate() {
   const targetScroll = inWorkspace ? 0.85 : maxScroll > 0 ? scrollTop / maxScroll : 0;
   const rawPageScroll = maxScroll > 0 ? scrollTop / maxScroll : 0;
 
-  currentScroll += (targetScroll - currentScroll) * 0.035;
-  mouseX += (targetMouseX - mouseX) * 0.055;
-  mouseY += (targetMouseY - mouseY) * 0.055;
+  const scrollEase = 1 - Math.exp(-10 * deltaTime);
+  const mouseEase = 1 - Math.exp(-14 * deltaTime);
+  const cursorEase = 1 - Math.exp(-26 * deltaTime);
+
+  currentScroll += (targetScroll - currentScroll) * scrollEase;
+  mouseX += (targetMouseX - mouseX) * mouseEase;
+  mouseY += (targetMouseY - mouseY) * mouseEase;
 
   renderFluidStage(elapsed, deltaTime, rawPageScroll, inWorkspace);
 
   // Outer cursor GPU-composited spring + subtle velocity stretch
-  outerCursorX += (cursorX - outerCursorX) * 0.22;
-  outerCursorY += (cursorY - outerCursorY) * 0.22;
+  outerCursorX += (cursorX - outerCursorX) * cursorEase;
+  outerCursorY += (cursorY - outerCursorY) * cursorEase;
   const vx = cursorX - prevCursorX;
   const vy = cursorY - prevCursorY;
   prevCursorX = cursorX;
@@ -830,12 +701,13 @@ function animate() {
 
   renderCursorFx(deltaTime);
 
-  // Drag inertia for sculpture
+  // Drag inertia for sculpture (frame-rate independent damping)
   if (!isDragging) {
     dragYaw += dragVelX;
     dragPitch += dragVelY;
-    dragVelX *= 0.94;
-    dragVelY *= 0.94;
+    const damping = Math.exp(-5.5 * deltaTime);
+    dragVelX *= damping;
+    dragVelY *= damping;
   }
 
   if (modelPivot) {
@@ -847,8 +719,8 @@ function animate() {
       if (outerRing1) outerRing1.rotation.z += deltaTime * 0.16;
       if (outerRing2) outerRing2.rotation.z -= deltaTime * 0.12;
       if (bronzeCoreMat && THREE) {
-        const bronzeEmissive = new THREE.Color('#6b3f1c');
-        const cremaEmissive = new THREE.Color('#9c6230');
+        const bronzeEmissive = new THREE.Color('#5c1121');
+        const cremaEmissive = new THREE.Color('#8f1f36');
         bronzeCoreMat.emissive.copy(bronzeEmissive).lerp(cremaEmissive, Math.min(1, currentScroll));
       }
     }
@@ -896,7 +768,7 @@ function animate() {
     const lookAtXOffset = -0.9 * easeFactor;
     const targetLookAt = new THREE.Vector3(lookAtXOffset, -0.15, 0);
     const targetPos = new THREE.Vector3(x, y, z);
-    camera.position.lerp(targetPos, 0.035);
+    camera.position.lerp(targetPos, 1 - Math.exp(-8.5 * deltaTime));
     camera.lookAt(targetLookAt);
   }
 
@@ -936,15 +808,6 @@ window.addEventListener(
       spawnCursorEmber(cursorX, cursorY, dx, dy);
     }
 
-    const rippleDist = Math.hypot(cursorX - lastRippleCursorX, cursorY - lastRippleCursorY);
-    const nowMs = performance.now();
-    if (rippleDist > 30 && nowMs - lastRippleSpawnMs > 65) {
-      spawnPondRipple(cursorX, cursorY, 0.65);
-      lastRippleCursorX = cursorX;
-      lastRippleCursorY = cursorY;
-      lastRippleSpawnMs = nowMs;
-    }
-
     const cursorInner = document.querySelector('.cursor-inner');
     const cursorOuter = document.querySelector('.cursor-outer');
     const cursorBadge = document.getElementById('cursor-badge');
@@ -976,8 +839,6 @@ window.addEventListener(
 );
 
 window.addEventListener('mousedown', (event) => {
-  spawnClickRipple(event.clientX, event.clientY);
-  spawnPondRipple(event.clientX, event.clientY, 1.45);
   const cursorOuter = document.querySelector('.cursor-outer');
   if (cursorOuter) cursorOuter.classList.add('is-down');
 
@@ -985,7 +846,7 @@ window.addEventListener('mousedown', (event) => {
   if (
     !inWorkspace &&
     event.target &&
-    !event.target.closest('button, a, input, textarea, select, .home-analyzer-card, .modal-backdrop')
+    !event.target.closest('button, a, input, textarea, select, label, .home-analyzer-card, .modal-backdrop, .cookie-banner, .site-footer')
   ) {
     isDragging = true;
     dragStartX = event.clientX;
@@ -1024,8 +885,8 @@ async function boot() {
     THREE = await import('three');
     clock = new THREE.Clock();
     scene = new THREE.Scene();
-    scene.background = new THREE.Color('#000000');
-    scene.fog = new THREE.FogExp2('#000000', 0.01);
+    scene.background = new THREE.Color('#110408');
+    scene.fog = new THREE.FogExp2('#110408', 0.01);
 
     camera = new THREE.PerspectiveCamera(50, sizes.width / sizes.height, 0.1, 100);
     camera.position.set(0, 0.2, 3.0);
@@ -1061,11 +922,11 @@ async function boot() {
     keyLight.shadow.bias = -0.001;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#e3f2ff', 10.0);
+    const rimLight = new THREE.DirectionalLight('#ffdce6', 10.0);
     rimLight.position.set(-5, 3, -4);
     scene.add(rimLight);
 
-    const fillLight = new THREE.DirectionalLight('#fff3e6', 0.8);
+    const fillLight = new THREE.DirectionalLight('#fbf5ec', 0.9);
     fillLight.position.set(-2, -4, 2);
     scene.add(fillLight);
 

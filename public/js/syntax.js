@@ -80,11 +80,11 @@
   }
 
   const PALETTE = [
-    { stroke: '#efe3d3', fill: 'rgba(239, 227, 211, 0.16)' },
-    { stroke: '#d49a59', fill: 'rgba(212, 154, 89, 0.16)' },
-    { stroke: '#83c092', fill: 'rgba(131, 192, 146, 0.15)' },
-    { stroke: '#e08d58', fill: 'rgba(224, 141, 88, 0.14)' },
-    { stroke: '#d699b6', fill: 'rgba(214, 153, 182, 0.13)' }
+    { stroke: '#fbf5ec', fill: 'rgba(251, 245, 236, 0.16)' },
+    { stroke: '#e06d82', fill: 'rgba(224, 109, 130, 0.17)' },
+    { stroke: '#8cd4a0', fill: 'rgba(140, 212, 160, 0.15)' },
+    { stroke: '#f0b88a', fill: 'rgba(240, 184, 138, 0.14)' },
+    { stroke: '#d6a2d0', fill: 'rgba(214, 162, 208, 0.14)' }
   ];
 
   const radarAnimMap = new WeakMap();
@@ -134,8 +134,8 @@
     axes.forEach((ax, i) => {
       const [x2, y2] = pointAt(i, 100);
       const [lx, ly] = pointAt(i, 118);
-      gridSvg += `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(239, 227, 211, 0.12)" stroke-width="1" stroke-dasharray="2 3" />`;
-      gridSvg += `<text x="${(lx + ax.dx).toFixed(1)}" y="${(ly + ax.dy).toFixed(1)}" fill="#c8b8a6" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="500" letter-spacing="0.04em" text-anchor="${ax.anchor}" dominant-baseline="middle">${ax.label}</text>`;
+      gridSvg += `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(247, 239, 227, 0.14)" stroke-width="1" stroke-dasharray="2 3" />`;
+      gridSvg += `<text x="${(lx + ax.dx).toFixed(1)}" y="${(ly + ax.dy).toFixed(1)}" fill="#e6d7cb" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="500" letter-spacing="0.04em" text-anchor="${ax.anchor}" dominant-baseline="middle">${ax.label}</text>`;
     });
 
     const getPlotted = () => allLanguages.filter((l) => visibleSet.has(l.language));
@@ -156,11 +156,11 @@
         polysSvg += `<polygon class="radar-poly" data-lang-idx="${idx}" points="${ptsAttr}" fill="${color.fill}" stroke="${color.stroke}" stroke-width="2" stroke-linejoin="round" />`;
 
         coords.forEach((c) => {
-          nodesSvg += `<circle class="radar-node" data-lang-idx="${idx}" data-lang="${escapeHtml(lang.language)}" data-axis="${escapeHtml(c.axLabel)}" data-score="${c.raw}" cx="${c.pt[0].toFixed(1)}" cy="${c.pt[1].toFixed(1)}" r="3.6" fill="#08090c" stroke="${color.stroke}" stroke-width="2" />`;
+          nodesSvg += `<circle class="radar-node" tabindex="0" role="button" aria-label="${escapeHtml(lang.language)} ${escapeHtml(c.axLabel)} score ${c.raw} out of 100" data-lang-idx="${idx}" data-lang="${escapeHtml(lang.language)}" data-axis="${escapeHtml(c.axLabel)}" data-score="${c.raw}" cx="${c.pt[0].toFixed(1)}" cy="${c.pt[1].toFixed(1)}" r="3.6" fill="#17060c" stroke="${color.stroke}" stroke-width="2" />`;
         });
       });
 
-      container.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="260" aria-label="Language Comparison Radar Chart">${gridSvg}${polysSvg}${nodesSvg}</svg>`;
+      container.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="260" role="img" aria-label="5-Axis Language Comparison Radar Chart"><title>5-Axis Language Comparison Radar Chart</title>${gridSvg}${polysSvg}${nodesSvg}</svg>`;
     }
 
     function renderLegend() {
@@ -212,26 +212,32 @@
         });
       };
 
+      const showNodeTooltip = (node) => {
+        const idx = Number(node.dataset.langIdx);
+        setActiveLang(idx);
+        node.setAttribute('r', '5.5');
+        if (tooltipEl) {
+          const color = PALETTE[idx % PALETTE.length];
+          tooltipEl.innerHTML = `<span class="tt-dot" style="background:${color.stroke}"></span><strong>${escapeHtml(node.dataset.lang)}</strong><span>${escapeHtml(node.dataset.axis)}: <b>${escapeHtml(node.dataset.score)}</b>/100</span>`;
+          tooltipEl.classList.remove('hidden');
+          const wrapRect = (tooltipEl.offsetParent || container).getBoundingClientRect();
+          const nRect = node.getBoundingClientRect();
+          tooltipEl.style.left = `${(nRect.left - wrapRect.left + nRect.width / 2).toFixed(1)}px`;
+          tooltipEl.style.top = `${(nRect.top - wrapRect.top - 10).toFixed(1)}px`;
+        }
+      };
+
+      const hideNodeTooltip = (node) => {
+        setActiveLang(null);
+        node.setAttribute('r', '3.6');
+        if (tooltipEl) tooltipEl.classList.add('hidden');
+      };
+
       container.querySelectorAll('.radar-node').forEach((node) => {
-        node.addEventListener('mouseenter', () => {
-          const idx = Number(node.dataset.langIdx);
-          setActiveLang(idx);
-          node.setAttribute('r', '5.5');
-          if (tooltipEl) {
-            const color = PALETTE[idx % PALETTE.length];
-            tooltipEl.innerHTML = `<span class="tt-dot" style="background:${color.stroke}"></span><strong>${escapeHtml(node.dataset.lang)}</strong><span>${escapeHtml(node.dataset.axis)}: <b>${escapeHtml(node.dataset.score)}</b>/100</span>`;
-            tooltipEl.classList.remove('hidden');
-            const wrapRect = (tooltipEl.offsetParent || container).getBoundingClientRect();
-            const nRect = node.getBoundingClientRect();
-            tooltipEl.style.left = `${(nRect.left - wrapRect.left + nRect.width / 2).toFixed(1)}px`;
-            tooltipEl.style.top = `${(nRect.top - wrapRect.top - 10).toFixed(1)}px`;
-          }
-        });
-        node.addEventListener('mouseleave', () => {
-          setActiveLang(null);
-          node.setAttribute('r', '3.6');
-          if (tooltipEl) tooltipEl.classList.add('hidden');
-        });
+        node.addEventListener('mouseenter', () => showNodeTooltip(node));
+        node.addEventListener('mouseleave', () => hideNodeTooltip(node));
+        node.addEventListener('focus', () => showNodeTooltip(node));
+        node.addEventListener('blur', () => hideNodeTooltip(node));
       });
     }
 
@@ -246,7 +252,7 @@
     }
 
     const start = performance.now();
-    const duration = 460;
+    const duration = 230;
     function step(now) {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);

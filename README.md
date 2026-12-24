@@ -7,12 +7,16 @@
 ## Key Features
 
 - **Multi-Language Problem Solver & Recommender**
-  - Supports **Python, Java, Node.js, C++, Go, Rust, C#, Ruby, TypeScript, and Kotlin**.
+  - Supports **Python, Go, Rust, TypeScript, Node.js, Java, C, C++, C#, Kotlin, Swift, Ruby, PHP, Dart, Scala, and Elixir** (16 languages).
   - Compares your starting language against top alternatives with a **5-axis SVG Radar Chart**, **3-pillar scorecards** (`Syntax`, `Approach`, `Time Efficiency`), Big-O complexity tags, LOC estimates, and a syntax-highlighted **Code Workbench** with Markdown export.
-- **Verified Signup, Login & Persistent Storage**
+- **Verified Signup, Google Firebase Gmail Verification & Data Controls**
   - Password strength validation + `scrypt` salted hashing (`crypto.scryptSync` + `crypto.timingSafeEqual`).
-  - 6-digit email verification code flow (hashed with expiry & attempt limits) before account activation.
+  - Supports **Google Firebase Authentication** (Google Sign-In popup + Gmail verification links) and **6-digit SMTP email verification codes**.
+  - Explicit age-group & child-safety consent (COPPA / GDPR-K), Terms/Privacy/Cookie consents, one-click **JSON Data Export** (`/api/auth/export`), and permanent **Account & Data Deletion** (`/api/auth/account`).
   - `HttpOnly` session cookies and atomic JSON persistence (`data/store.json`) storing users, sessions, saved analyses, favorites, and prompt cache.
+- **Legal, Cookie Consent & Accessibility Compliance**
+  - Dedicated standalone & in-app **Privacy Policy** (`/privacy`), **Terms of Service** (`/terms`), **Refund Policy** (`/refund-policy`), and **Cookie Policy & Third-Party SDK Audit** (`/cookie-policy`).
+  - Equal-weight non-dark-pattern Cookie Consent Banner gating optional external fonts, WCAG AA color contrast, descriptive alt text, and full keyboard navigation.
 - **Token-Precision LLM Integration**
   - Supports **Google Gemini** (`gemini-3.5-flash-lite`) and **OpenAI / OpenAI-compatible** (`gpt-4o-mini`, Groq, OpenRouter, etc.) via `.env`.
   - **Zero-Waste Prompt Deduplication Cache:** Repeated normalized queries return instantly from `data/store.json` at `0` API tokens.
@@ -52,16 +56,32 @@
    ```
    Then open **http://localhost:3000** in your browser.
 
+4. **Optional: Enable Google Firebase Gmail Verification**
+   - In your Firebase Console, enable **Authentication → Sign-in method → Email/Password** and **Google**, and add `localhost` under **Authorized domains** (or deploy `firebase.json` with `npx -y firebase-tools@latest deploy --only auth`).
+   - Set `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, and `FIREBASE_PROJECT_ID` in `.env` and restart `node server.js`.
+
 ---
 
 ## Project Structure
 
-- `server.js` — HTTP server, static asset serving, auth & analysis REST APIs
+- `server.js` — HTTP server, static/legal route serving, auth, data export/deletion & analysis REST APIs
 - `src/env.js` — Zero-dependency `.env` loader
-- `src/db.js` — Atomic file-backed persistence (`data/store.json`) & prompt cache
-- `src/auth.js` — Validation, scrypt password hashing, 6-digit verification, session cookies & rate limiter
+- `src/secrets.js` — Abstract `SecretProvider` & polymorphic secret backends (`EnvSecretProvider`, `EncryptedVaultSecretProvider`, `ExternalFileSecretProvider`, `CompositeSecretProvider`) with log/error redaction
+- `src/db.js` — Atomic file-backed persistence (`data/store.json`), prompt cache & cascade user data deletion
+- `src/auth.js` — Validation (including age & legal consents), scrypt hashing, verification, session cookies & rate limiter
+- `src/legal.js` — Configurable business details & third-party SDK audit manifest
 - `src/llm.js` — Token-precise Gemini / OpenAI / Offline analyzer client
-- `public/index.html` & `public/styles.css` — Responsive cosmic glassmorphism UI
-- `public/js/scene3d.js` — Real-time 3D canvas engine & 3D tilt cards
-- `public/js/syntax.js` — Single-pass syntax highlighter & SVG radar chart
-- `public/js/app.js` — Client state, auth verification flow, history & workbench
+- `scripts/check-secrets.js` & `scripts/vault-cli.js` — Pre-push GitHub secret scanner and AES-256-GCM vault / external-file CLI
+- `public/index.html` & `public/styles.css` — Accessible espresso-atelier UI, cookie banner, consent flows & legal center
+- `public/privacy.html`, `public/terms.html`, `public/refund.html`, `public/cookies.html` — Standalone policy & SDK audit pages
+- `public/js/scene3d.js` — Real-time 3D canvas engine & magnetic surfaces
+- `public/js/syntax.js` — Single-pass syntax highlighter & keyboard-accessible SVG radar chart
+- `public/js/app.js` — Client state, Firebase/OTP verification, cookie manager, data deletion & workbench
+
+---
+
+## Secrets Protection Before Pushing to GitHub
+
+1. Run `npm run check:secrets` to scan all uploadable files for accidental API keys or `.env` files.
+2. Verify `.env` is ignored and never tracked in Git: `git status` and `git log --all -- .env`. (If `.env` was ever committed in an earlier commit, untrack it with `git rm --cached .env` and rotate the exposed key in Google AI Studio.)
+3. Optionally move keys completely outside the repo folder with `npm run vault:external` (writes `~/.wowcody/secrets.json`) or encrypt them locally with `npm run vault:seal` (AES-256-GCM into `.wowcody.vault.enc`).

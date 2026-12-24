@@ -201,6 +201,74 @@ async function deleteAnalysis(id, userId) {
   return false;
 }
 
+async function deleteAnalysesByUser(userId) {
+  const db = ensureLoaded();
+  const before = db.analyses.length;
+  db.analyses = db.analyses.filter((a) => a.userId !== userId);
+  const removed = before - db.analyses.length;
+  if (removed > 0) {
+    await persist();
+  }
+  return removed;
+}
+
+async function deleteSessionsByUser(userId) {
+  const db = ensureLoaded();
+  const before = db.sessions.length;
+  db.sessions = db.sessions.filter((s) => s.userId !== userId);
+  const removed = before - db.sessions.length;
+  if (removed > 0) {
+    await persist();
+  }
+  return removed;
+}
+
+async function deleteUserAndAllData(userId) {
+  const db = ensureLoaded();
+  const prevUsers = db.users.length;
+  const prevAnalyses = db.analyses.length;
+  const prevSessions = db.sessions.length;
+
+  db.users = db.users.filter((u) => u.id !== userId);
+  db.analyses = db.analyses.filter((a) => a.userId !== userId);
+  db.sessions = db.sessions.filter((s) => s.userId !== userId);
+
+  const deletedUser = prevUsers - db.users.length > 0;
+  const deletedAnalyses = prevAnalyses - db.analyses.length;
+  const deletedSessions = prevSessions - db.sessions.length;
+
+  if (deletedUser || deletedAnalyses > 0 || deletedSessions > 0) {
+    await persist();
+  }
+
+  return { deletedUser, deletedAnalyses, deletedSessions };
+}
+
+function exportUserData(userId) {
+  const db = ensureLoaded();
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) return null;
+  const analyses = db.analyses.filter((a) => a.userId === userId);
+  return {
+    exportedAt: new Date().toISOString(),
+    account: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      preferredLanguage: user.preferredLanguage || 'Python',
+      verified: Boolean(user.verified),
+      authProvider: user.authProvider || 'email',
+      consents: user.consents || null,
+      createdAt: user.createdAt,
+      lastLoginAt: user.lastLoginAt || null,
+      totalTokensUsed: user.totalTokensUsed || 0,
+      totalQueries: user.totalQueries || 0,
+      cacheHits: user.cacheHits || 0
+    },
+    savedAnalyses: analyses
+  };
+}
+
 // --- Prompt Cache (saves LLM tokens on repeated questions) ---
 
 function makeCacheKey(question, codeSnippet, primaryLanguage, targetLanguages, images = []) {
@@ -268,6 +336,10 @@ module.exports = {
   findAnalysisById,
   toggleAnalysisFavorite,
   deleteAnalysis,
+  deleteAnalysesByUser,
+  deleteSessionsByUser,
+  deleteUserAndAllData,
+  exportUserData,
   makeCacheKey,
   getCachedAnalysis,
   setCachedAnalysis

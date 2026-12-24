@@ -2,6 +2,14 @@
 .env
 .env.*
 !.env.example
+*.vault.enc
+.wowcody.vault.enc
+secrets.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+.firebase/
 data/
 node_modules/
 *.log

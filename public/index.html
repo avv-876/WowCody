@@ -4,21 +4,34 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WowCody — Multi-Language Code &amp; Succinctness Studio</title>
+  <meta name="description" content="Compare programming languages side-by-side on syntax ergonomics, idiomatic approach, and runtime efficiency. Free, privacy-first, zero hidden fees." />
+  <meta name="theme-color" content="#110408" />
+  <meta property="og:title" content="WowCody — Multi-Language Code &amp; Succinctness Studio" />
+  <meta property="og:description" content="Paste any snippet and compare Python, Go, Rust, C++, Java, TypeScript, and 10+ other languages on syntax, idioms, and runtime efficiency." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/og-image.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="WowCody — Multi-Language Code &amp; Succinctness Studio" />
+  <meta name="twitter:description" content="Compare code across 16 languages on syntax, approach, and time efficiency." />
+  <meta name="twitter:image" content="/og-image.svg" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
+  <link rel="manifest" href="/site.webmanifest" />
   <script type="importmap">
   {
     "imports": {
-      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-      "three/examples/jsm/loaders/GLTFLoader.js": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
     }
   }
   </script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
+  <a href="#main-stage" class="skip-link" id="skip-to-main">Skip to main content</a>
   <!-- Pour Scroll Glass Liquid + Pond Surface Ripple Stage -->
   <canvas id="fluid-stage-canvas" aria-hidden="true"></canvas>
 
-  <!-- Cursor Stardust Trail & Water Touch Ripples Canvas -->
+  <!-- Cursor Stardust Trail Canvas -->
   <canvas id="cursor-fx-canvas" aria-hidden="true"></canvas>
 
   <!-- Precision Double-Ring Kinetic Cursor -->
@@ -87,7 +100,8 @@
   </header>
 
   <!-- Cinematic Scroll-Driven Home Stage -->
-  <div id="home-view" class="cinematic-container">
+  <main id="home-view" class="cinematic-container" tabindex="-1">
+    <div id="main-stage" tabindex="-1"></div>
     <!-- Slide 1: Hero -->
     <div class="slide" id="slide-1">
       <h2 class="slide-title">Code <br><em>and</em> Craft</h2>
@@ -106,9 +120,9 @@
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
             </button>
-            <button type="button" id="hero-signin-btn" class="btn-secondary magnetic" data-magnetic="0.16">Open Studio</button>
+            <button type="button" id="hero-signin-btn" class="btn-secondary magnetic" data-magnetic="0.16">Sign Up — Free</button>
           </div>
-          <span class="orbit-hint">Scroll or drag anywhere to orbit sculpture</span>
+          <span class="orbit-hint">Scroll or drag anywhere to orbit sculpture · No credit card or hidden fees</span>
         </div>
       </div>
     </div>
@@ -117,7 +131,7 @@
     <div class="slide-image-mask" id="slide-2-img">
       <div class="wipe-card spotlight-surface">
         <div class="wipe-head">
-          <span class="wipe-kicker">SUCCINCTNESS DELTA · -82% LOC</span>
+          <span class="wipe-kicker">ILLUSTRATIVE EXAMPLE · 9 → 4 LINES (-56% LOC)</span>
           <span class="wipe-badge">C → Python</span>
         </div>
         <div class="wipe-block">
@@ -143,7 +157,7 @@
     <div class="slide" id="slide-3">
       <h2 class="slide-title">Liquid <br>Efficiency</h2>
       <p class="slide-desc">
-        Sixteen runtimes evaluated across syntax ergonomics, idiomatic structure, and asymptotic time complexity—scored side-by-side with zero-waste prompt caching.
+        Sixteen runtimes compared across syntax ergonomics, idiomatic structure, and asymptotic complexity—with prompt caching to avoid duplicate AI calls.
       </p>
     </div>
 
@@ -172,6 +186,7 @@
               <option value="auto">Auto-Detect Code</option>
             </select>
           </div>
+          <label for="home-code-input" class="sr-only">Paste source code to analyze</label>
           <textarea
             id="home-code-input"
             rows="6"
@@ -196,7 +211,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </main>
 
   <!-- 5-Line Architectural Grid + Drifting Dots + Stories Scroll Progress -->
   <div id="grid-overlay">
@@ -220,7 +235,7 @@
   </div>
 
   <!-- Authenticated Full AI Engineering Studio -->
-  <main id="workspace-view" class="workspace-shell hidden">
+  <section id="workspace-view" class="workspace-shell hidden" aria-label="AI Engineering Studio" tabindex="-1">
     <div class="workspace-grid">
       <aside id="history-sidebar" class="studio-panel spotlight-surface history-sidebar">
         <div class="sidebar-header">
@@ -228,10 +243,11 @@
             <h3>Saved Analyses</h3>
             <span id="history-count" class="muted-small">0 stored</span>
           </div>
-          <button id="fav-filter-btn" class="btn-secondary small" type="button">Starred</button>
+          <button id="fav-filter-btn" class="btn-secondary small" type="button" aria-pressed="false">Starred</button>
         </div>
 
         <div class="sidebar-search">
+          <label for="history-search" class="sr-only">Filter saved analyses by title or language</label>
           <input id="history-search" type="search" placeholder="Filter by title or language..." />
         </div>
 
@@ -272,6 +288,7 @@
 
           <form id="analyze-form">
             <div id="unified-editor-wrap" class="unified-editor-wrap" data-cursor="code">
+              <label for="question-input" class="sr-only">Programming question or source code</label>
               <textarea
                 id="question-input"
                 rows="4"
@@ -314,12 +331,12 @@
               </div>
 
               <div class="console-control-group">
-                <span class="inline-label">Default tab</span>
-                <div id="focus-selector" class="focus-selector compact" role="radiogroup" aria-label="Output Focus">
-                  <button type="button" class="focus-pill active" data-lens="overview">Summary</button>
-                  <button type="button" class="focus-pill" data-lens="code">Code</button>
-                  <button type="button" class="focus-pill" data-lens="metrics">Benchmarks</button>
-                  <button type="button" class="focus-pill" data-lens="matrix">Matrix</button>
+                <span class="inline-label" id="focus-group-label">Default tab</span>
+                <div id="focus-selector" class="focus-selector compact" role="radiogroup" aria-labelledby="focus-group-label">
+                  <button type="button" class="focus-pill active" data-lens="overview" role="radio" aria-checked="true">Summary</button>
+                  <button type="button" class="focus-pill" data-lens="code" role="radio" aria-checked="false">Code</button>
+                  <button type="button" class="focus-pill" data-lens="metrics" role="radio" aria-checked="false">Benchmarks</button>
+                  <button type="button" class="focus-pill" data-lens="matrix" role="radio" aria-checked="false">Matrix</button>
                 </div>
               </div>
             </div>
@@ -377,16 +394,16 @@
             <div class="lens-bar-wrap">
               <div id="result-lens-bar" class="result-lens-bar" role="tablist" aria-label="Result View">
                 <div id="lens-tab-indicator" class="lens-tab-indicator" aria-hidden="true"></div>
-                <button type="button" class="lens-tab active" data-lens="overview" role="tab">Summary</button>
-                <button type="button" class="lens-tab" data-lens="code" role="tab">Code &amp; Diff</button>
-                <button type="button" class="lens-tab" data-lens="metrics" role="tab">Benchmarks</button>
-                <button type="button" class="lens-tab" data-lens="matrix" role="tab">Matrix</button>
+                <button type="button" id="lens-tab-overview" class="lens-tab active" data-lens="overview" role="tab" aria-selected="true" aria-controls="lens-panel-overview">Summary</button>
+                <button type="button" id="lens-tab-code" class="lens-tab" data-lens="code" role="tab" aria-selected="false" aria-controls="lens-panel-code">Code &amp; Diff</button>
+                <button type="button" id="lens-tab-metrics" class="lens-tab" data-lens="metrics" role="tab" aria-selected="false" aria-controls="lens-panel-metrics">Benchmarks</button>
+                <button type="button" id="lens-tab-matrix" class="lens-tab" data-lens="matrix" role="tab" aria-selected="false" aria-controls="lens-panel-matrix">Matrix</button>
               </div>
             </div>
           </div>
 
           <!-- Lens 1: Concise Overview & Verdict -->
-          <div id="lens-panel-overview" class="lens-panel is-active">
+          <div id="lens-panel-overview" class="lens-panel is-active" role="tabpanel" aria-labelledby="lens-tab-overview">
             <div class="studio-panel spotlight-surface verdict-card">
               <div id="res-succinct-box" class="succinct-callout">
                 <span class="why-label">Succinctness Verdict</span>
@@ -420,7 +437,7 @@
           </div>
 
           <!-- Lens 2: Focused Code & Split Diff Workbench -->
-          <div id="lens-panel-code" class="lens-panel hidden">
+          <div id="lens-panel-code" class="lens-panel hidden" role="tabpanel" aria-labelledby="lens-tab-code">
             <div class="studio-panel spotlight-surface code-workbench" data-cursor="code">
               <div class="workbench-header">
                 <div id="code-tabs" class="code-tabs"></div>
@@ -447,7 +464,8 @@
           </div>
 
           <!-- Lens 3: Scores & Interactive 5-Axis Radar -->
-          <div id="lens-panel-metrics" class="lens-panel hidden">
+          <div id="lens-panel-metrics" class="lens-panel hidden" role="tabpanel" aria-labelledby="lens-tab-metrics">
+            <p class="comparison-disclaimer">Note: Scores (1–100) and complexity tags are AI/heuristic rubric estimates for comparison, not live hardware CPU benchmarks.</p>
             <div class="metric-filter-row" id="metric-filter-row">
               <span class="muted-small">Filter metric breakdown:</span>
               <button type="button" class="btn-secondary small active" data-metric="all">All Pillars</button>
@@ -473,32 +491,33 @@
           </div>
 
           <!-- Lens 4: Compact Complexity & Trade-off Matrix -->
-          <div id="lens-panel-matrix" class="lens-panel hidden">
+          <div id="lens-panel-matrix" class="lens-panel hidden" role="tabpanel" aria-labelledby="lens-tab-matrix">
             <div class="studio-panel spotlight-surface matrix-table-card">
               <div class="card-header">
                 <h3>Language Trade-Off Matrix</h3>
-                <span class="muted-small">Click any row to open its code</span>
+                <span class="muted-small">Click any row or press Enter on a language to open its code</span>
               </div>
+              <p class="comparison-disclaimer">Heuristic complexity &amp; code-quality comparison estimates (not live execution timings).</p>
               <div id="matrix-table-wrap" class="matrix-table-wrap"></div>
             </div>
           </div>
         </section>
       </div>
     </div>
-  </main>
+  </section>
 
   <!-- Centered Auth Modal -->
   <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Account Authentication">
     <div class="studio-panel spotlight-surface modal-auth-card">
       <div class="modal-top-bar">
-        <span class="studio-kicker">VERIFIED EMAIL ACCESS</span>
-        <button id="close-auth-modal" class="btn-ghost small" type="button" aria-label="Close">Close</button>
+        <span class="studio-kicker">VERIFIED EMAIL ACCESS · NO HIDDEN FEES</span>
+        <button id="close-auth-modal" class="btn-ghost small" type="button" aria-label="Close authentication modal">Close</button>
       </div>
 
-      <div class="auth-tabs" id="auth-tabs">
+      <div class="auth-tabs" id="auth-tabs" role="tablist" aria-label="Authentication mode">
         <div class="auth-tab-indicator" id="auth-tab-indicator" aria-hidden="true"></div>
-        <button type="button" class="auth-tab active" data-tab="login">Sign In</button>
-        <button type="button" class="auth-tab" data-tab="signup">Create Account</button>
+        <button type="button" class="auth-tab active" data-tab="login" role="tab" aria-selected="true">Sign In</button>
+        <button type="button" class="auth-tab" data-tab="signup" role="tab" aria-selected="false">Create Account</button>
       </div>
 
       <div id="auth-alert" class="alert hidden" role="alert"></div>
@@ -511,15 +530,19 @@
             <path fill="#4A90E2" d="M6.32 13.77A6 6 0 0 1 6 12c0-.61.11-1.21.32-1.77V7.6H2.91A10 10 0 0 0 2 12c0 1.61.39 3.14 1.07 4.4l3.25-2.63z"/>
             <path fill="#FBBC05" d="M12 6.05c1.5 0 2.84.52 3.9 1.53l2.92-2.92C17.04 3 14.74 2 12 2A10 10 0 0 0 2.91 7.6l3.41 2.63C7.12 7.83 9.36 6.05 12 6.05z"/>
           </svg>
-          <span>Continue with Google</span>
+          <span>Continue with Google (Firebase)</span>
         </button>
         <div class="auth-divider"><span>or use email</span></div>
+      </div>
+
+      <div id="firebase-setup-hint" class="firebase-hint-box hidden">
+        <strong>Google / Firebase Gmail Verification:</strong> Add <code>FIREBASE_API_KEY</code> and <code>FIREBASE_PROJECT_ID</code> to <code>.env</code> to enable Google Sign-In and Firebase Gmail verification links.
       </div>
 
       <form id="login-form" class="auth-form is-active">
         <div class="form-intro">
           <h2>Welcome back</h2>
-          <p>Sign in with your verified email to open your benchmark studio.</p>
+          <p>Sign in with your verified email to open your comparison studio. Free access, zero hidden fees.</p>
         </div>
 
         <div class="field">
@@ -531,7 +554,7 @@
           <label for="login-password">Password</label>
           <div class="password-wrap">
             <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
-            <button type="button" class="toggle-pw-btn" data-target="login-password">Show</button>
+            <button type="button" class="toggle-pw-btn" data-target="login-password" aria-label="Show password">Show</button>
           </div>
         </div>
 
@@ -545,13 +568,13 @@
 
       <form id="signup-form" class="auth-form hidden">
         <div class="form-intro">
-          <h2>Create Account</h2>
-          <p>Use your real Gmail/email address—we verify the mail domain and send a 6-digit code.</p>
+          <h2>Create Free Account</h2>
+          <p>Enter your real Gmail/email—we verify the mail domain and confirm ownership via Firebase verification link (or SMTP code) before activating your account.</p>
         </div>
 
         <div class="field">
-          <label for="signup-name">Full Name</label>
-          <input id="signup-name" type="text" autocomplete="name" placeholder="Alex Rivera" minlength="2" maxlength="60" required />
+          <label for="signup-name">Display Name <span class="muted-small">(optional — defaults to email prefix)</span></label>
+          <input id="signup-name" type="text" autocomplete="nickname" placeholder="Optional display handle" maxlength="60" />
         </div>
 
         <div class="field-row-2">
@@ -569,7 +592,7 @@
           <label for="signup-password">Password</label>
           <div class="password-wrap">
             <input id="signup-password" type="password" autocomplete="new-password" placeholder="Min 8 chars, upper, lower &amp; digit" required />
-            <button type="button" class="toggle-pw-btn" data-target="signup-password">Show</button>
+            <button type="button" class="toggle-pw-btn" data-target="signup-password" aria-label="Show password">Show</button>
           </div>
           <div class="strength-track" aria-hidden="true">
             <div id="password-strength-bar" class="strength-bar"></div>
@@ -577,12 +600,80 @@
           <small id="password-strength-hint" class="field-hint">Use 8+ chars with uppercase, lowercase, and a number.</small>
         </div>
 
+        <div class="field">
+          <label for="signup-age-bracket">Age Confirmation (Required for Child Safety)</label>
+          <select id="signup-age-bracket" required>
+            <option value="">Select your age group...</option>
+            <option value="adult">18 years or older</option>
+            <option value="teen">13–17 years old (parent/guardian aware; 16+ in EEA/UK)</option>
+            <option value="under13">Under 13 years old</option>
+          </select>
+        </div>
+
+        <div id="underage-notice" class="alert error hidden" role="status">
+          Accounts for children under 13 (or under 16 in the EEA/UK) cannot be created directly without verified parent or legal guardian consent. Ask a parent or guardian to review our <button type="button" class="inline-legal-link" data-open-legal="privacy">Privacy Policy</button>.
+        </div>
+
+        <div class="consent-group">
+          <label class="consent-check-label" for="signup-age-consent">
+            <input id="signup-age-consent" type="checkbox" required />
+            <span>I confirm that I am at least 13 years old (16+ in the EEA/UK), or that I have verified parent/legal guardian consent to use WowCody.</span>
+          </label>
+          <label class="consent-check-label" for="signup-legal-consent">
+            <input id="signup-legal-consent" type="checkbox" required />
+            <span>
+              I agree to the
+              <button type="button" class="inline-legal-link" data-open-legal="terms">Terms of Service</button>,
+              <button type="button" class="inline-legal-link" data-open-legal="privacy">Privacy Policy</button>, and
+              <button type="button" class="inline-legal-link" data-open-legal="cookies">Cookie Policy</button>.
+            </span>
+          </label>
+        </div>
+
         <button type="submit" class="btn-primary full-width magnetic" data-magnetic="0.14" id="signup-submit">
-          <span>Send Verification Code</span>
+          <span>Verify Gmail &amp; Create Account</span>
           <svg class="btn-icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
         </button>
+      </form>
+
+      <form id="google-consent-form" class="auth-form hidden">
+        <div class="form-intro">
+          <h2>Complete Google Sign-Up</h2>
+          <p>Before creating your WowCody account for <strong id="google-consent-email"></strong>, please confirm age eligibility and policy consent.</p>
+        </div>
+
+        <div class="field">
+          <label for="google-age-bracket">Age Confirmation (COPPA / GDPR-K)</label>
+          <select id="google-age-bracket" required>
+            <option value="">Select your age group...</option>
+            <option value="adult">18 years or older</option>
+            <option value="teen">13–17 years old (parent/guardian aware; 16+ in EEA/UK)</option>
+            <option value="under13">Under 13 years old</option>
+          </select>
+        </div>
+
+        <div class="consent-group">
+          <label class="consent-check-label" for="google-age-consent">
+            <input id="google-age-consent" type="checkbox" required />
+            <span>I confirm that I am at least 13 years old (16+ in the EEA/UK), or have verified parent/legal guardian consent.</span>
+          </label>
+          <label class="consent-check-label" for="google-legal-consent">
+            <input id="google-legal-consent" type="checkbox" required />
+            <span>
+              I agree to the
+              <button type="button" class="inline-legal-link" data-open-legal="terms">Terms of Service</button>,
+              <button type="button" class="inline-legal-link" data-open-legal="privacy">Privacy Policy</button>, and
+              <button type="button" class="inline-legal-link" data-open-legal="cookies">Cookie Policy</button>.
+            </span>
+          </label>
+        </div>
+
+        <div class="btn-row-split">
+          <button type="button" id="google-consent-cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" id="google-consent-submit" class="btn-primary">Confirm &amp; Enter Studio</button>
+        </div>
       </form>
 
       <form id="verify-form" class="auth-form hidden">
@@ -620,7 +711,7 @@
 
         <div id="firebase-verify-section" class="hidden">
           <p class="verify-link-note">
-            Google Firebase has dispatched a verification link to your Gmail inbox. Open the link to confirm ownership of your Gmail account, then press continue below.
+            Google Firebase has sent a verification link to your Gmail inbox. Open that link to prove ownership of your email—this screen checks automatically every few seconds, or press Continue once clicked.
           </p>
           <button type="button" id="firebase-check-verified-btn" class="btn-primary full-width">
             <span>I've Verified My Gmail — Continue</span>
@@ -656,14 +747,15 @@
   <div id="account-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
     <div class="studio-panel spotlight-surface modal-card">
       <div class="modal-top-bar">
-        <h3 id="account-modal-title">Account &amp; Token Telemetry</h3>
-        <button id="close-account-modal" class="btn-ghost small" type="button">Close</button>
+        <h3 id="account-modal-title">Account &amp; Privacy Controls</h3>
+        <button id="close-account-modal" class="btn-ghost small" type="button" aria-label="Close account modal">Close</button>
       </div>
       <div class="profile-summary">
         <div class="avatar lg" id="modal-avatar">W</div>
         <div>
           <div class="profile-name" id="modal-name">Developer</div>
           <div class="profile-email" id="modal-email">email@example.com</div>
+          <div class="muted-small" id="modal-consent-meta"></div>
         </div>
       </div>
       <div class="telemetry-grid">
@@ -674,10 +766,10 @@
       </div>
       <div class="budget-bar-wrap">
         <div class="label-row">
-          <span class="muted-small">Daily Token Guardrail</span>
+          <span class="muted-small">Daily Token Guardrail (Free · No Hidden Fees)</span>
           <span id="budget-pct-label" class="muted-small">0 / 50,000</span>
         </div>
-        <div class="score-bar-track"><div id="budget-bar-fill" class="score-bar-fill" style="width:0%;background:#d49a59"></div></div>
+        <div class="score-bar-track"><div id="budget-bar-fill" class="score-bar-fill" style="width:0%;background:#e06d82"></div></div>
       </div>
       <div class="field">
         <label for="modal-pref-lang">Default Starting Language</label>
@@ -686,13 +778,157 @@
           <button id="save-pref-btn" class="btn-primary" type="button">Save</button>
         </div>
       </div>
+
+      <div class="data-controls-box">
+        <div class="data-controls-head">Your Data &amp; Deletion Rights</div>
+        <p class="muted-small">Export a copy of your data, clear saved comparisons, or permanently delete your account and all associated records.</p>
+        <div class="data-controls-actions">
+          <button id="export-user-data-btn" class="btn-secondary small" type="button">Export My Data (.json)</button>
+          <button id="clear-history-btn" class="btn-secondary small" type="button">Clear Saved History</button>
+          <button id="open-delete-account-btn" class="btn-danger small" type="button">Delete Account &amp; Data</button>
+        </div>
+        <div id="clear-history-confirm" class="inline-confirm hidden">
+          <span>Permanently clear all saved analyses?</span>
+          <button id="confirm-clear-history-btn" class="btn-danger small" type="button">Confirm Clear</button>
+          <button id="cancel-clear-history-btn" class="btn-ghost small" type="button">Cancel</button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden" role="status"></div>
+  <!-- Permanent Account & Data Deletion Modal -->
+  <div id="delete-account-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
+    <div class="studio-panel spotlight-surface modal-card">
+      <div class="modal-top-bar">
+        <h3 id="delete-account-title">Delete Account &amp; All Data</h3>
+        <button id="close-delete-modal" class="btn-ghost small" type="button" aria-label="Close delete account modal">Close</button>
+      </div>
+      <p class="legal-modal-copy">
+        This permanently erases your WowCody user profile, active sessions, and all saved code analyses from our database. This action cannot be undone.
+      </p>
+      <div id="delete-account-alert" class="alert hidden" role="alert"></div>
+      <form id="delete-account-form">
+        <div id="delete-password-field" class="field">
+          <label for="delete-account-password">Current Password</label>
+          <input id="delete-account-password" type="password" autocomplete="current-password" placeholder="Enter your current password" />
+        </div>
+        <div class="field">
+          <label for="delete-confirm-input">Type <code>DELETE</code> to confirm permanent erasure</label>
+          <input id="delete-confirm-input" type="text" autocomplete="off" placeholder="DELETE" required />
+        </div>
+        <div class="btn-row-split">
+          <button type="button" id="cancel-delete-account-btn" class="btn-secondary">Cancel</button>
+          <button type="submit" id="confirm-delete-account-btn" class="btn-danger">Permanently Delete All Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Cookie Consent Banner (Equal-Weight Non-Dark-Pattern Controls) -->
+  <aside id="cookie-banner" class="cookie-banner hidden" role="region" aria-label="Cookie Consent">
+    <div class="cookie-banner-copy">
+      <strong>Cookie &amp; Third-Party Preferences</strong>
+      <p>
+        WowCody uses one strictly necessary session cookie (<code>wowcody_session</code>) when you sign in. We do not use ad trackers or analytics. Optional external Google Fonts remain off unless you accept them.
+        <button type="button" class="inline-legal-link" data-open-legal="cookies">Cookie Policy &amp; SDK Audit</button>
+      </p>
+    </div>
+    <div class="cookie-banner-actions">
+      <button type="button" id="cookie-reject-btn" class="btn-secondary small">Reject Non-Essential</button>
+      <button type="button" id="cookie-customize-btn" class="btn-secondary small">Cookie Settings</button>
+      <button type="button" id="cookie-accept-btn" class="btn-primary small">Accept All</button>
+    </div>
+  </aside>
+
+  <!-- Cookie Preferences Modal -->
+  <div id="cookie-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cookie-modal-title">
+    <div class="studio-panel spotlight-surface modal-card">
+      <div class="modal-top-bar">
+        <h3 id="cookie-modal-title">Cookie &amp; External Asset Settings</h3>
+        <button id="close-cookie-modal" class="btn-ghost small" type="button" aria-label="Close cookie settings">Close</button>
+      </div>
+      <div class="cookie-pref-list">
+        <div class="cookie-pref-item">
+          <div>
+            <strong>Strictly Necessary Cookies</strong>
+            <p class="muted-small"><code>wowcody_session</code> (only when signed in) and consent storage. Always active.</p>
+          </div>
+          <input type="checkbox" checked disabled aria-label="Strictly necessary cookies always active" />
+        </div>
+        <label class="cookie-pref-item" for="cookie-pref-functional">
+          <div>
+            <strong>Functional UI Preferences</strong>
+            <p class="muted-small">Remembers your preferred output lens and workspace controls locally.</p>
+          </div>
+          <input id="cookie-pref-functional" type="checkbox" />
+        </label>
+        <label class="cookie-pref-item" for="cookie-pref-fonts">
+          <div>
+            <strong>Optional External Google Fonts</strong>
+            <p class="muted-small">Loads DM Sans, Newsreader, and JetBrains Mono from <code>fonts.googleapis.com</code>. Local system fonts are used when off.</p>
+          </div>
+          <input id="cookie-pref-fonts" type="checkbox" />
+        </label>
+      </div>
+      <div class="btn-row-split">
+        <button type="button" id="cookie-save-reject-btn" class="btn-secondary">Reject Non-Essential</button>
+        <button type="button" id="cookie-save-prefs-btn" class="btn-primary">Save Preferences</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legal, Business Details & Third-Party SDK Audit Modal -->
+  <div id="legal-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
+    <div class="studio-panel spotlight-surface modal-legal-card">
+      <div class="modal-top-bar">
+        <h3 id="legal-modal-title">Trust, Legal &amp; Business Center</h3>
+        <button id="close-legal-modal" class="btn-ghost small" type="button" aria-label="Close legal center">Close</button>
+      </div>
+      <div class="legal-modal-tabs" id="legal-tabs" role="tablist" aria-label="Legal Documents">
+        <button type="button" class="legal-tab active" data-legal-tab="privacy" role="tab" aria-selected="true">Privacy</button>
+        <button type="button" class="legal-tab" data-legal-tab="terms" role="tab" aria-selected="false">Terms</button>
+        <button type="button" class="legal-tab" data-legal-tab="refund" role="tab" aria-selected="false">Refund Policy</button>
+        <button type="button" class="legal-tab" data-legal-tab="cookies" role="tab" aria-selected="false">Cookies &amp; SDKs</button>
+        <button type="button" class="legal-tab" data-legal-tab="business" role="tab" aria-selected="false">Business Details</button>
+      </div>
+      <div id="legal-modal-body" class="legal-modal-body" tabindex="0"></div>
+      <div class="legal-modal-foot">
+        <div class="legal-standalone-links">
+          <a href="/privacy" target="_blank" rel="noopener">Full Privacy Page</a>
+          <a href="/terms" target="_blank" rel="noopener">Full Terms Page</a>
+          <a href="/refund-policy" target="_blank" rel="noopener">Full Refund Page</a>
+          <a href="/cookie-policy" target="_blank" rel="noopener">Full Cookie &amp; SDK Page</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Mobile CTA (visible on mobile Home Stage) -->
+  <div id="mobile-sticky-cta" class="mobile-sticky-cta" aria-label="Quick Actions">
+    <button type="button" id="mobile-try-btn" class="btn-secondary">Try Live</button>
+    <button type="button" id="mobile-signup-btn" class="btn-primary">Sign Up — Free</button>
+  </div>
+
+  <!-- Persistent Accessible Footer -->
+  <footer id="site-footer" class="site-footer" aria-label="Legal and Business Footer">
+    <div class="site-footer-inner">
+      <span class="footer-biz" id="footer-biz-label">WowCody Independent Software Studio · Free · No Hidden Fees</span>
+      <nav class="footer-links" aria-label="Legal and Privacy Links">
+        <button type="button" class="footer-link-btn" data-open-legal="privacy">Privacy Policy</button>
+        <button type="button" class="footer-link-btn" data-open-legal="terms">Terms of Service</button>
+        <button type="button" class="footer-link-btn" data-open-legal="refund">Refund Policy</button>
+        <button type="button" class="footer-link-btn" data-open-legal="cookies">Cookie &amp; SDK Policy</button>
+        <button type="button" class="footer-link-btn" id="footer-cookie-settings-btn">Cookie Settings</button>
+        <button type="button" class="footer-link-btn" data-open-legal="business">Business Details</button>
+        <button type="button" class="footer-link-btn" id="footer-delete-data-btn">Delete My Data</button>
+      </nav>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Full-screen WebGL Canvas (last element) -->
-  <canvas id="webgl"></canvas>
+  <canvas id="webgl" aria-hidden="true"></canvas>
 
   <script type="module" src="/js/scene3d.js"></script>
   <script src="/js/syntax.js"></script>

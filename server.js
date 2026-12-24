@@ -5,12 +5,14 @@ const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
 
-const { loadEnv } = require('./src/env');
+const { loadEnv, reloadEnvIfChanged } = require('./src/env');
 loadEnv();
 
 const db = require('./src/db');
 const auth = require('./src/auth');
 const mailer = require('./src/mailer');
+const legal = require('./src/legal');
+const { secrets } = require('./src/secrets');
 const {
   resolveProviderConfig,
   selectComparisonLanguages,
@@ -54,10 +56,40 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon'
 };
+
+const ANALYTICS_PATH = path.join(process.cwd(), 'data', 'analytics.json');
+function loadAnalyticsStore() {
+  try {
+    if (fs.existsSync(ANALYTICS_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(ANALYTICS_PATH, 'utf8'));
+      if (parsed && typeof parsed === 'object' && parsed.counts) return parsed;
+    }
+  } catch (_) {}
+  return { startedAt: new Date().toISOString(), totalEvents: 0, counts: {}, recent: [] };
+}
+const analyticsState = loadAnalyticsStore();
+function recordAnalyticsEvent(eventName, page = '/') {
+  const cleanName = String(eventName || '').trim().slice(0, 60).replace(/[^a-zA-Z0-9_.:-]/g, '');
+  if (!cleanName) return false;
+  const cleanPage = String(page || '/').trim().slice(0, 120);
+  analyticsState.totalEvents += 1;
+  analyticsState.counts[cleanName] = (analyticsState.counts[cleanName] || 0) + 1;
+  analyticsState.lastEventAt = new Date().toISOString();
+  analyticsState.recent.unshift({ event: cleanName, page: cleanPage, at: analyticsState.lastEventAt });
+  if (analyticsState.recent.length > 40) analyticsState.recent.length = 40;
+  try {
+    fs.mkdirSync(path.dirname(ANALYTICS_PATH), { recursive: true });
+    fs.writeFileSync(ANALYTICS_PATH, JSON.stringify(analyticsState, null, 2), 'utf8');
+  } catch (_) {}
+  return true;
+}
 
 function getClientIp(req) {
   const fwd = req.headers['x-forwarded-for'];
@@ -68,16 +100,18 @@ function getClientIp(req) {
 }
 
 function getFirebaseConfig() {
-  const apiKey = String(process.env.FIREBASE_API_KEY || '').trim();
-  const projectId = String(process.env.FIREBASE_PROJECT_ID || '').trim();
+  const apiKey = secrets.get('FIREBASE_API_KEY');
+  const projectId = secrets.get('FIREBASE_PROJECT_ID');
   const authDomain =
-    String(process.env.FIREBASE_AUTH_DOMAIN || '').trim() ||
+    secrets.get('FIREBASE_AUTH_DOMAIN') ||
     (projectId ? `${projectId}.firebaseapp.com` : '');
+  const appId = secrets.get('FIREBASE_APP_ID');
   return {
     enabled: Boolean(apiKey && projectId),
     apiKey,
     authDomain,
-    projectId
+    projectId,
+    ...(appId ? { appId } : {})
   };
 }
 
@@ -113,13 +147,86 @@ function verifyFirebaseIdToken(idToken) {
           } else {
             const msg =
               (json && json.error && json.error.message) || `Firebase verification failed (${res.statusCode})`;
-            reject(new Error(msg));
+            reject(new Error(secrets.redactText(msg)));
           }
         });
       }
     );
     req.setTimeout(10000, () => req.destroy(new Error('Firebase verification timed out')));
     req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
+function probeFirebaseApiKey() {
+  return new Promise((resolve) => {
+    const fb = getFirebaseConfig();
+    if (!fb.enabled) {
+      return resolve({
+        ok: false,
+        configured: false,
+        maskedKey: secrets.getMasked('FIREBASE_API_KEY'),
+        projectId: fb.projectId || '',
+        authDomain: fb.authDomain || '',
+        error: 'FIREBASE_API_KEY and FIREBASE_PROJECT_ID must be set in .env.'
+      });
+    }
+    const payload = JSON.stringify({ idToken: 'invalid_probe_token' });
+    const req = https.request(
+      {
+        hostname: 'identitytoolkit.googleapis.com',
+        port: 443,
+        path: `/v1/accounts:lookup?key=${encodeURIComponent(fb.apiKey)}`,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload)
+        }
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try {
+            json = JSON.parse(raw);
+          } catch (_) {}
+          const msg = (json && json.error && json.error.message) || raw.slice(0, 180);
+          const accepted = /INVALID_ID_TOKEN/i.test(msg);
+          resolve({
+            ok: accepted,
+            configured: true,
+            maskedKey: secrets.getMasked('FIREBASE_API_KEY'),
+            projectId: fb.projectId,
+            authDomain: fb.authDomain,
+            reason: accepted ? 'VALID_KEY' : secrets.redactText(msg)
+          });
+        });
+      }
+    );
+    req.setTimeout(8000, () => {
+      req.destroy();
+      resolve({
+        ok: false,
+        configured: true,
+        maskedKey: secrets.getMasked('FIREBASE_API_KEY'),
+        projectId: fb.projectId,
+        authDomain: fb.authDomain,
+        reason: 'Timed out contacting identitytoolkit.googleapis.com'
+      });
+    });
+    req.on('error', (err) => {
+      resolve({
+        ok: false,
+        configured: true,
+        maskedKey: secrets.getMasked('FIREBASE_API_KEY'),
+        projectId: fb.projectId,
+        authDomain: fb.authDomain,
+        reason: secrets.redactText(err.message)
+      });
+    });
     req.write(payload);
     req.end();
   });
@@ -175,8 +282,17 @@ function getAuthenticatedSession(req) {
   return { session, user, tokenHash };
 }
 
+const CLEAN_PAGE_ROUTES = {
+  '/privacy': 'privacy.html',
+  '/terms': 'terms.html',
+  '/refund-policy': 'refund.html',
+  '/cookie-policy': 'cookies.html',
+  '/thank-you': 'thank-you.html'
+};
+
 function serveStatic(req, res, pathname) {
-  const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const mappedPage = CLEAN_PAGE_ROUTES[pathname];
+  const rel = mappedPage || (pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, ''));
   const fullPath = path.resolve(PUBLIC_DIR, rel);
 
   if (rel.split(/[\\/]/).some((segment) => segment.startsWith('.'))) {
@@ -191,16 +307,17 @@ function serveStatic(req, res, pathname) {
 
   fs.stat(fullPath, (err, stat) => {
     if (err || !stat.isFile()) {
-      // SPA fallback to index.html for unknown non-api routes
-      const indexFile = path.join(PUBLIC_DIR, 'index.html');
-      fs.readFile(indexFile, (idxErr, content) => {
-        if (idxErr) {
+      recordAnalyticsEvent('page_404', pathname);
+      const notFoundFile = path.join(PUBLIC_DIR, '404.html');
+      fs.readFile(notFoundFile, (nfErr, content) => {
+        if (nfErr) {
           res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-          res.end('Not found');
+          res.end('404 Not Found');
           return;
         }
-        res.writeHead(200, {
+        res.writeHead(404, {
           'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',
           'X-Frame-Options': 'DENY'
         });
@@ -218,6 +335,7 @@ function serveStatic(req, res, pathname) {
       }
       res.writeHead(200, {
         'Content-Type': contentType,
+        'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'X-Frame-Options': 'DENY',
         'Referrer-Policy': 'strict-origin-when-cross-origin'
@@ -228,6 +346,7 @@ function serveStatic(req, res, pathname) {
 }
 
 async function handleApi(req, res, parsedUrl) {
+  reloadEnvIfChanged();
   const { pathname, searchParams } = parsedUrl;
   const method = req.method.toUpperCase();
   const ip = getClientIp(req);
@@ -243,12 +362,19 @@ async function handleApi(req, res, parsedUrl) {
       model: cfg.model,
       hasApiKey: cfg.provider !== 'offline',
       smtpConfigured: smtpCfg.configured,
-      firebase: fbCfg.enabled
-        ? { enabled: true, apiKey: fbCfg.apiKey, authDomain: fbCfg.authDomain, projectId: fbCfg.projectId }
-        : { enabled: false },
+      firebase: fbCfg,
+      business: legal.getBusinessDetails(),
       supportedLanguages: auth.SUPPORTED_LANGUAGES,
       dailyTokenLimit: Number(process.env.DAILY_USER_TOKEN_LIMIT) || 50000,
       maxQuestionChars: Number(process.env.MAX_QUESTION_CHARS) || 1200
+    });
+  }
+
+  if (method === 'GET' && pathname === '/api/legal') {
+    return sendJson(res, 200, {
+      ok: true,
+      business: legal.getBusinessDetails(),
+      thirdPartySdks: legal.THIRD_PARTY_SDKS
     });
   }
 
@@ -269,6 +395,43 @@ async function handleApi(req, res, parsedUrl) {
     return { deliveredViaEmail: true };
   }
 
+  if (method === 'GET' && pathname === '/api/auth/firebase-check') {
+    const diag = await probeFirebaseApiKey();
+    return sendJson(res, 200, diag);
+  }
+
+  if (method === 'POST' && pathname === '/api/auth/check-email') {
+    const rl = auth.checkRateLimit(ip, 'check_email', 15, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return sendJson(res, 429, {
+        ok: false,
+        error: `Too many signup attempts. Try again in ${rl.retryAfterSec}s.`
+      });
+    }
+
+    const body = await readJsonBody(req);
+    const validated = auth.validateSignupInput(body);
+    if (!validated.ok) {
+      return sendJson(res, 400, { ok: false, error: validated.error });
+    }
+
+    const { email } = validated.data;
+    const realEmailCheck = await mailer.verifyRealEmailAddress(email);
+    if (!realEmailCheck.ok) {
+      return sendJson(res, 400, { ok: false, error: realEmailCheck.error });
+    }
+
+    const existing = db.findUserByEmail(email);
+    if (existing && existing.verified) {
+      return sendJson(res, 409, {
+        ok: false,
+        error: 'An account with this email already exists. Please sign in.'
+      });
+    }
+
+    return sendJson(res, 200, { ok: true, email });
+  }
+
   if (method === 'POST' && pathname === '/api/auth/signup') {
     const rl = auth.checkRateLimit(ip, 'signup', 10, 15 * 60 * 1000);
     if (!rl.allowed) {
@@ -284,11 +447,19 @@ async function handleApi(req, res, parsedUrl) {
       return sendJson(res, 400, { ok: false, error: validated.error });
     }
 
-    const { name, email, password, preferredLanguage } = validated.data;
+    const { name, email, password, preferredLanguage, ageBracket } = validated.data;
     const realEmailCheck = await mailer.verifyRealEmailAddress(email);
     if (!realEmailCheck.ok) {
       return sendJson(res, 400, { ok: false, error: realEmailCheck.error });
     }
+
+    const nowIso = new Date().toISOString();
+    const consentRecord = {
+      ageBracket,
+      ageConfirmedAt: nowIso,
+      legalConsentAt: nowIso,
+      policyVersion: legal.getBusinessDetails().policyVersion
+    };
 
     const existing = db.findUserByEmail(email);
     if (existing) {
@@ -300,6 +471,7 @@ async function handleApi(req, res, parsedUrl) {
           preferredLanguage,
           salt,
           passwordHash: hash,
+          consents: consentRecord,
           verificationCodeHash: ver.codeHash,
           verificationExpiresAt: ver.expiresAt,
           verificationAttempts: 0
@@ -340,15 +512,17 @@ async function handleApi(req, res, parsedUrl) {
       passwordHash: hash,
       preferredLanguage,
       verified: false,
+      authProvider: 'email',
+      consents: consentRecord,
       verificationCodeHash: ver.codeHash,
       verificationExpiresAt: ver.expiresAt,
       verificationAttempts: 0,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
       lastLoginAt: null,
       totalTokensUsed: 0,
       totalQueries: 0,
       cacheHits: 0,
-      dailyUsage: { date: new Date().toISOString().slice(0, 10), tokens: 0 }
+      dailyUsage: { date: nowIso.slice(0, 10), tokens: 0 }
     };
 
     let dispatch;
@@ -428,8 +602,7 @@ async function handleApi(req, res, parsedUrl) {
       tokenHash: sess.tokenHash,
       userId: verifiedUser.id,
       createdAt: Date.now(),
-      expiresAt: sess.expiresAt,
-      userAgent: String(req.headers['user-agent'] || '').slice(0, 120)
+      expiresAt: sess.expiresAt
     });
 
     return sendJson(
@@ -539,8 +712,7 @@ async function handleApi(req, res, parsedUrl) {
       tokenHash: sess.tokenHash,
       userId: user.id,
       createdAt: Date.now(),
-      expiresAt: sess.expiresAt,
-      userAgent: String(req.headers['user-agent'] || '').slice(0, 120)
+      expiresAt: sess.expiresAt
     });
 
     return sendJson(
@@ -599,6 +771,26 @@ async function handleApi(req, res, parsedUrl) {
 
     let user = db.findUserByEmail(email);
     if (!user) {
+      if (body.ageBracket === 'under13') {
+        return sendJson(res, 403, {
+          ok: false,
+          error:
+            'Accounts for children under 13 (or 16 in the EEA/UK) cannot be created directly. A parent or legal guardian must review the Privacy Policy and manage the account.'
+        });
+      }
+      if (
+        body.ageConsent !== true ||
+        body.legalConsent !== true ||
+        !['adult', 'teen'].includes(body.ageBracket)
+      ) {
+        return sendJson(res, 403, {
+          ok: false,
+          code: 'CONSENT_REQUIRED',
+          email,
+          error: 'Please confirm your age group and accept the Terms of Service, Privacy Policy, and Cookie Policy to finish creating your account.'
+        });
+      }
+      const nowIso = new Date().toISOString();
       const dummyPass = auth.hashPassword(crypto.randomBytes(24).toString('hex'));
       user = await db.createUser({
         id: crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex'),
@@ -610,12 +802,18 @@ async function handleApi(req, res, parsedUrl) {
         verified: true,
         authProvider: 'firebase',
         firebaseUid: fbUser.localId || null,
-        createdAt: new Date().toISOString(),
-        lastLoginAt: new Date().toISOString(),
+        consents: {
+          ageBracket: body.ageBracket,
+          ageConfirmedAt: nowIso,
+          legalConsentAt: nowIso,
+          policyVersion: legal.getBusinessDetails().policyVersion
+        },
+        createdAt: nowIso,
+        lastLoginAt: nowIso,
         totalTokensUsed: 0,
         totalQueries: 0,
         cacheHits: 0,
-        dailyUsage: { date: new Date().toISOString().slice(0, 10), tokens: 0 }
+        dailyUsage: { date: nowIso.slice(0, 10), tokens: 0 }
       });
     } else {
       user = await db.updateUser(user.id, {
@@ -632,8 +830,7 @@ async function handleApi(req, res, parsedUrl) {
       tokenHash: sess.tokenHash,
       userId: user.id,
       createdAt: Date.now(),
-      expiresAt: sess.expiresAt,
-      userAgent: String(req.headers['user-agent'] || '').slice(0, 120)
+      expiresAt: sess.expiresAt
     });
 
     return sendJson(
@@ -677,6 +874,54 @@ async function handleApi(req, res, parsedUrl) {
       : authCtx.user.preferredLanguage;
     const updated = await db.updateUser(authCtx.user.id, { preferredLanguage: lang });
     return sendJson(res, 200, { ok: true, user: auth.sanitizeUser(updated) });
+  }
+
+  if (method === 'GET' && pathname === '/api/auth/export') {
+    const authCtx = getAuthenticatedSession(req);
+    if (!authCtx) {
+      return sendJson(res, 401, { ok: false, error: 'Authentication required' });
+    }
+    const exported = db.exportUserData(authCtx.user.id);
+    if (!exported) {
+      return sendJson(res, 404, { ok: false, error: 'User record not found' });
+    }
+    return sendJson(res, 200, { ok: true, export: exported }, {
+      'Content-Disposition': 'attachment; filename="wowcody-my-data.json"'
+    });
+  }
+
+  if (method === 'DELETE' && pathname === '/api/auth/account') {
+    const authCtx = getAuthenticatedSession(req);
+    if (!authCtx) {
+      return sendJson(res, 401, { ok: false, error: 'Authentication required' });
+    }
+    const body = await readJsonBody(req);
+    if (String(body.confirmText || '').trim() !== 'DELETE') {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'Type DELETE to permanently delete your account and all stored data.'
+      });
+    }
+    if ((authCtx.user.authProvider || 'email') !== 'firebase') {
+      const password = String(body.password || '');
+      if (!password || !auth.verifyPassword(password, authCtx.user.salt, authCtx.user.passwordHash)) {
+        return sendJson(res, 401, {
+          ok: false,
+          error: 'Current password is incorrect.'
+        });
+      }
+    }
+    const summary = await db.deleteUserAndAllData(authCtx.user.id);
+    return sendJson(
+      res,
+      200,
+      {
+        ok: true,
+        ...summary,
+        message: 'Your account, active sessions, and saved analyses have been permanently deleted.'
+      },
+      { 'Set-Cookie': auth.buildClearSessionCookie() }
+    );
   }
 
   // --- Public Home Preview (0 API tokens, local knowledge engine) ---
@@ -839,6 +1084,7 @@ async function handleApi(req, res, parsedUrl) {
         provider: output.provider,
         model: output.model,
         tokens: output.tokens,
+        latencyMs: output.latencyMs || 0,
         cached: false,
         isFavorite: false,
         createdAt: new Date().toISOString()
@@ -855,16 +1101,17 @@ async function handleApi(req, res, parsedUrl) {
         user: auth.sanitizeUser(updatedUser)
       });
     } catch (err) {
-      console.error('[WowCody LLM Error]', err.message);
+      const safeMsg = secrets.redactText(err.message);
+      console.error('[WowCody LLM Error]', safeMsg);
       const isNet = Boolean(
-        err.isNetworkError || /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ENETUNREACH/i.test(err.message)
+        err.isNetworkError || /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ENETUNREACH/i.test(safeMsg)
       );
       return sendJson(res, 502, {
         ok: false,
         networkError: isNet,
         error: isNet
-          ? `Cannot reach LLM host (${err.message}). Check internet/DNS/VPN on the machine running node server.js.`
-          : `LLM request failed: ${err.message}`
+          ? `Cannot reach LLM host (${safeMsg}). Check internet/DNS/VPN on the machine running node server.js.`
+          : `LLM request failed: ${safeMsg}`
       });
     }
   }
@@ -900,6 +1147,13 @@ async function handleApi(req, res, parsedUrl) {
     return sendJson(res, 200, { ok: true, item: updated });
   }
 
+  if (method === 'DELETE' && pathname === '/api/history') {
+    const authCtx = getAuthenticatedSession(req);
+    if (!authCtx) return sendJson(res, 401, { ok: false, error: 'Authentication required' });
+    const removed = await db.deleteAnalysesByUser(authCtx.user.id);
+    return sendJson(res, 200, { ok: true, removed });
+  }
+
   const itemMatch = pathname.match(/^\/api\/history\/([^/]+)$/);
   if (method === 'DELETE' && itemMatch) {
     const authCtx = getAuthenticatedSession(req);
@@ -907,6 +1161,23 @@ async function handleApi(req, res, parsedUrl) {
     const deleted = await db.deleteAnalysis(itemMatch[1], authCtx.user.id);
     if (!deleted) return sendJson(res, 404, { ok: false, error: 'Analysis not found' });
     return sendJson(res, 200, { ok: true });
+  }
+
+  if (method === 'POST' && pathname === '/api/analytics/event') {
+    const body = await readJsonBody(req);
+    const ok = recordAnalyticsEvent(body.event, body.page || '/');
+    if (!ok) return sendJson(res, 400, { ok: false, error: 'Missing analytics event name.' });
+    return sendJson(res, 200, { ok: true, totalEvents: analyticsState.totalEvents });
+  }
+
+  if (method === 'GET' && pathname === '/api/analytics/summary') {
+    return sendJson(res, 200, {
+      ok: true,
+      privacyMode: 'first-party-no-pii',
+      totalEvents: analyticsState.totalEvents,
+      counts: analyticsState.counts,
+      lastEventAt: analyticsState.lastEventAt || null
+    });
   }
 
   return sendJson(res, 404, { ok: false, error: 'API route not found' });

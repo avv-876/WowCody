@@ -1,0 +1,21 @@
+{
+  "name": "WowCody Studio",
+  "short_name": "WowCody",
+  "description": "Multi-language code comparison studio analyzing syntax ergonomics, idioms, and runtime efficiency.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#110408",
+  "theme_color": "#110408",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.svg",
+      "sizes": "180x180",
+      "type": "image/svg+xml"
+    }
+  ]
+}

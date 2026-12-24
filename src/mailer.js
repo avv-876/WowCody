@@ -1,6 +1,7 @@
 const dns = require('dns').promises;
 const tls = require('tls');
 const net = require('net');
+const { secrets } = require('./secrets');
 
 const DISPOSABLE_DOMAINS = new Set([
   'mailinator.com',
@@ -138,11 +139,11 @@ function probeMailboxExists(mxHost, targetEmail) {
 }
 
 function getSmtpConfig() {
-  const user = String(process.env.SMTP_USER || '').trim();
-  const pass = String(process.env.SMTP_PASS || '').trim();
-  const host = String(process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-  const port = Number(process.env.SMTP_PORT) || 465;
-  const from = String(process.env.SMTP_FROM || user).trim();
+  const user = secrets.get('SMTP_USER');
+  const pass = secrets.get('SMTP_PASS');
+  const host = secrets.get('SMTP_HOST') || 'smtp.gmail.com';
+  const port = secrets.getNumber('SMTP_PORT', 465);
+  const from = secrets.get('SMTP_FROM') || user;
   return {
     configured: Boolean(user && pass),
     host,
@@ -279,16 +280,16 @@ async function sendVerificationEmail(toEmail, name, code) {
   ].join('\n');
 
   const htmlBody = `
-    <div style="font-family:Inter,Segoe UI,Arial,sans-serif;background:#090b10;color:#f3f4f6;padding:32px;border-radius:12px;max-width:480px;margin:0 auto;">
-      <div style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#d99b66;margin-bottom:12px;">WOWCODY STUDIO</div>
-      <h2 style="margin:0 0 12px;font-weight:600;color:#ffffff;">Verify your email address</h2>
-      <p style="margin:0 0 22px;color:#9ca3af;font-size:14px;line-height:1.6;">
+    <div style="font-family:Inter,Segoe UI,Arial,sans-serif;background:#110408;color:#fbf5ec;padding:32px;border-radius:12px;max-width:480px;margin:0 auto;">
+      <div style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#f095a6;margin-bottom:12px;">WOWCODY STUDIO</div>
+      <h2 style="margin:0 0 12px;font-weight:600;color:#fbf5ec;">Verify your email address</h2>
+      <p style="margin:0 0 22px;color:#d6c5bc;font-size:14px;line-height:1.6;">
         Hi ${safeName}, enter this 6-digit security code in WowCody to activate your account:
       </p>
-      <div style="background:#11141c;border:1px solid rgba(217,155,102,0.45);border-radius:10px;padding:18px;text-align:center;font-family:monospace;font-size:30px;font-weight:700;letter-spacing:10px;color:#fff6ed;margin-bottom:20px;">
+      <div style="background:#210a12;border:1px solid rgba(224,109,130,0.5);border-radius:10px;padding:18px;text-align:center;font-family:monospace;font-size:30px;font-weight:700;letter-spacing:10px;color:#fbf5ec;margin-bottom:20px;">
         ${code}
       </div>
-      <p style="margin:0;color:#6b7280;font-size:12px;">Expires in 15 minutes.</p>
+      <p style="margin:0;color:#d6c5bc;font-size:12px;">Expires in 15 minutes.</p>
     </div>
   `;
 

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { secrets } = require('./secrets');
 
 const COOKIE_NAME = 'wowcody_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -42,18 +43,36 @@ function checkRateLimit(ip, bucket, maxHits, windowMs) {
   return { allowed: true };
 }
 
-function validateSignupInput({ name, email, password, preferredLanguage }) {
-  const cleanName = String(name || '').trim();
+const VALID_AGE_BRACKETS = new Set(['adult', 'teen']);
+
+function validateSignupInput({
+  name,
+  email,
+  password,
+  preferredLanguage,
+  ageBracket,
+  ageConsent,
+  legalConsent
+}) {
   const cleanEmail = String(email || '').trim().toLowerCase();
+  const rawName = String(name || '').trim();
   const rawPass = String(password || '');
   const lang = SUPPORTED_LANGUAGES.includes(preferredLanguage) ? preferredLanguage : 'Python';
 
-  if (cleanName.length < 2 || cleanName.length > 60) {
-    return { ok: false, error: 'Full name must be between 2 and 60 characters.' };
-  }
   if (!EMAIL_RE.test(cleanEmail) || cleanEmail.length > 120) {
     return { ok: false, error: 'Please enter a valid email address.' };
   }
+
+  let cleanName = rawName;
+  if (cleanName) {
+    if (cleanName.length < 2 || cleanName.length > 60) {
+      return { ok: false, error: 'Display name must be between 2 and 60 characters (or leave blank).' };
+    }
+  } else {
+    const prefix = cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 30);
+    cleanName = prefix.length >= 2 ? prefix : 'Developer';
+  }
+
   if (rawPass.length < 8 || rawPass.length > 128) {
     return { ok: false, error: 'Password must be between 8 and 128 characters.' };
   }
@@ -64,9 +83,38 @@ function validateSignupInput({ name, email, password, preferredLanguage }) {
     };
   }
 
+  if (ageBracket === 'under13') {
+    return {
+      ok: false,
+      error:
+        'Accounts for children under 13 (or 16 in the EEA/UK) cannot be created directly. A parent or legal guardian must review the Privacy Policy and manage the account.'
+    };
+  }
+  if (!VALID_AGE_BRACKETS.has(ageBracket)) {
+    return { ok: false, error: 'Please select your age group to continue.' };
+  }
+  if (ageConsent !== true) {
+    return {
+      ok: false,
+      error: 'Please confirm that you meet the minimum age requirement or have parent/guardian consent.'
+    };
+  }
+  if (legalConsent !== true) {
+    return {
+      ok: false,
+      error: 'Please agree to the Terms of Service, Privacy Policy, and Cookie Policy.'
+    };
+  }
+
   return {
     ok: true,
-    data: { name: cleanName, email: cleanEmail, password: rawPass, preferredLanguage: lang }
+    data: {
+      name: cleanName,
+      email: cleanEmail,
+      password: rawPass,
+      preferredLanguage: lang,
+      ageBracket
+    }
   };
 }
 
@@ -97,7 +145,7 @@ function verifyPassword(password, salt, expectedHash) {
 }
 
 function sha256(value) {
-  const secret = process.env.SESSION_SECRET || 'wowcody-local-dev-secret';
+  const secret = secrets.get('SESSION_SECRET') || 'wowcody-local-dev-secret';
   return crypto.createHmac('sha256', secret).update(String(value)).digest('hex');
 }
 
@@ -166,6 +214,8 @@ function sanitizeUser(user) {
     email: user.email,
     preferredLanguage: user.preferredLanguage || 'Python',
     verified: Boolean(user.verified),
+    authProvider: user.authProvider || 'email',
+    consents: user.consents || null,
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt || null,
     totalTokensUsed: user.totalTokensUsed || 0,
