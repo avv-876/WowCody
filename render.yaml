@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: wowcody
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: LLM_PROVIDER
+        value: auto
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: OPENAI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_AUTH_DOMAIN
+        value: wowcody.firebaseapp.com
+      - key: FIREBASE_PROJECT_ID
+        value: wowcody
+      - key: FIREBASE_APP_ID
+        value: 1:528090774968:web:43f62264cce7caaced634d
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MAX_OUTPUT_TOKENS
+        value: "1400"
+      - key: MAX_QUESTION_CHARS
+        value: "1200"
+      - key: DAILY_USER_TOKEN_LIMIT
+        value: "50000"
