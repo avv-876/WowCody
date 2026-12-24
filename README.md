@@ -1,6 +1,6 @@
 # WowCody — AI Multi-Language Programming Assistant
 
-**Live Demo:** _Add your deployed Render URL here once live (e.g., `https://wowcody.onrender.com`)_
+**Live Demo:** https://wowcody.onrender.com
 
 **WowCody** answers programming questions and compares alternative programming languages where the same problem is easier or faster to solve across **Syntax Ergonomics**, **Idiomatic Approach**, and **Time Efficiency** — backed by verified user authentication, persistent database storage, 3D visual effects, and strict LLM token budgeting.
 
@@ -14,8 +14,7 @@ WowCody includes a ready-to-use [`render.yaml`](./render.yaml) Blueprint (zero n
 
 1. Click **Deploy to Render** above (sign in with GitHub `avv-876`).
 2. Fill in the prompted secret environment variables (`GEMINI_API_KEY`, `FIREBASE_API_KEY`, and optionally `OPENAI_API_KEY`).
-3. After Render deploys, add your live domain (e.g. `wowcody.onrender.com`) in **Firebase Console → Authentication → Settings → Authorized domains**.
-4. Update the **Live Demo** line at the top of this `README.md` with your deployed URL.
+3. After Render deploys, add `wowcody.onrender.com` in **Firebase Console → Authentication → Settings → Authorized domains**.
 
 ---
 
